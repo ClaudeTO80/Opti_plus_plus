@@ -378,6 +378,90 @@ static void testModelAdapter()
 	CHECK(rejectedNoObjf);
 }
 
+// Regression for item 21: a throwing objective must give the same failed points serially and in parallel.
+// The parallel run is repeated on the same algorithm object, so the second call reuses the thread pool.
+static void testFailedEvaluationSerialVsParallel()
+{
+	auto f = [](const vector<double>& x) {
+		if (x[0] > 0.9)
+			throw runtime_error("model failed");
+		Evaluation e;
+		e.objectives = { x[0] };
+		return e;
+	};
+	Problem p({ { 0.0, 1.0 } }, { Sense::Minimize }, 0, f);
+
+	Explorer serial(Explorer::Method::FullFactorial, 31);
+	Result rs = serial.run(p);
+
+	Explorer parallel(Explorer::Method::FullFactorial, 31);
+	parallel.setThreads(4);
+	Result rp1 = parallel.run(p);
+	Result rp2 = parallel.run(p);  // second call: pool reused
+
+	CHECK(rp1.x == rs.x);
+	CHECK(rp1.f == rs.f);
+	CHECK(rp1.violation == rs.violation);
+	CHECK(rp1.pareto == rs.pareto);
+	CHECK(rp2.f == rs.f);
+	CHECK(rp2.violation == rs.violation);
+
+	size_t failed = 0;
+	for (size_t i = 0; i < rs.x.size(); ++i)
+		if (rs.x[i][0] > 0.9)
+		{
+			++failed;
+			CHECK(std::isinf(rp1.f[i][0]));
+			CHECK(rp1.violation[i] > 0.0);
+		}
+	CHECK(failed > 0);
+}
+
+// Same regression through the Model adapter: an objective that throws is a failed point, serial and parallel.
+static void testModelFailedEvaluationSerialVsParallel()
+{
+	auto block = AnalysisParametersBlock::create();
+	block->addParameter("x0", 0.0, 1.0);
+	block->addObjective("f1", AnalysisObjective::MIN_);
+
+	std::function<bool(shared_ptr<AnalysisParametersBlock>&, int)> objf =
+		[](shared_ptr<AnalysisParametersBlock>& b, int i) -> bool
+	{
+		double x0 = b->getValue("x0", i);
+		if (x0 > 0.9)
+			throw runtime_error("objective threw");
+		b->setObjective("f1", x0, i);
+		return true;
+	};
+
+	Model model;
+	model.setBlock(block);
+	model.setObjf(objf);
+
+	Explorer serial(Explorer::Method::FullFactorial, 31);
+	Result rs = model.run(serial);
+
+	Explorer parallel(Explorer::Method::FullFactorial, 31);
+	parallel.setThreads(4);
+	Result rp = model.run(parallel);
+
+	CHECK(rp.x == rs.x);
+	CHECK(rp.f == rs.f);
+	CHECK(rp.violation == rs.violation);
+	CHECK(rp.pareto == rs.pareto);
+
+	size_t failed = 0;
+	for (size_t i = 0; i < rp.x.size(); ++i)
+		if (rp.x[i][0] > 0.9)
+		{
+			++failed;
+			CHECK(std::isinf(rp.f[i][0]));
+			CHECK(rp.violation[i] > 0.0);
+		}
+	CHECK(failed > 0);
+	CHECK(block->getNumSamples() == 0);  // the block itself is still untouched
+}
+
 int main()
 {
 	testPareto();
@@ -391,6 +475,8 @@ int main()
 	testNsga2Deterministic();
 	testConstraint();
 	testFailedEvaluation();
+	testFailedEvaluationSerialVsParallel();
+	testModelFailedEvaluationSerialVsParallel();
 	testRobustDesign();
 	testModelAdapter();
 

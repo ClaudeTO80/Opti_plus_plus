@@ -1,8 +1,16 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "Problem.h"
+
+#ifdef OPTIPP_WITH_THREADPOOL
+namespace TK4CPP::TP
+{
+	class ThreadPool;
+}
+#endif
 
 namespace AnalysisGenerator
 {
@@ -51,6 +59,10 @@ namespace AnalysisGenerator
 		 * @details An exception thrown by the evaluation function marks that point as failed:
 		 *          its objectives become +infinity (in the minimisation sense) and its constraint
 		 *          becomes 1, so it is never selected as feasible.
+		 *          With threads() > 1 the points are evaluated by a thread pool that is created on the
+		 *          first parallel call and reused by the following ones (recreated if setThreads() changes
+		 *          the count). The call returns only when every point has been evaluated.
+		 * @note Not safe to call concurrently on the same algorithm object.
 		 */
 		std::vector<Evaluation> evaluateBatch(const Problem& problem,
 		                                      const std::vector<std::vector<double>>& xs) const;
@@ -61,5 +73,10 @@ namespace AnalysisGenerator
 	private:
 		std::uint32_t seed_{ 1 };
 		std::size_t threads_{ 1 };
+#ifdef OPTIPP_WITH_THREADPOOL
+		/// Pool reused across evaluateBatch() calls; shared so that copies of the algorithm stay valid.
+		mutable std::shared_ptr<TK4CPP::TP::ThreadPool> pool_;
+		mutable std::size_t poolThreads_{ 0 };  ///< Worker count of pool_.
+#endif
 	};
 }
