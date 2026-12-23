@@ -72,9 +72,9 @@ Bug letti dal codice, non ancora riprodotti né risolti:
 ### TK4CPP (dipendenze candidate)
 - Framework C++23, CMake ≥ 3.23, MIT, `find_package(TK4CPP)`.
 - **Thread** (`TK4CPP::Thread`, namespace `TK4CPP::TP`): verificato. Usato da Opti++ per la valutazione parallela (`OPTIPP_WITH_THREADPOOL`), sottomodulo in `3rdParty/TK4CPP` con `add_subdirectory` limitato al modulo Thread.
-- **Process** (`TK4CPP::Process`, `run_sync`, `start_detached`, limiti di risorse): candidato per i worker distribuiti. Non ancora costruito né verificato su Linux.
-- **Scheduler** (SQLite, job cron/interval): candidato per l'orchestrazione. Non ancora costruito.
-- **JSON** (backend `JSONCPP` / `PICOJSON` / `NLOHMANN`): candidato per lo scambio di campioni e risultati tra processi. Non ancora costruito.
+- **Process** (`TK4CPP::Process`, `run_sync`, `start_detached`, limiti di risorse): candidato per i worker distribuiti. Verificato su Linux il 2026-12-23 (GCC 13.3, Debug, `-Werror`): `process_tests` 54 test, 0 check falliti, 4 saltati (cgroup v2 assente).
+- **Scheduler** (SQLite, job cron/interval): valutato, non necessario per il pool di processi della Fase 3 (nessun timeout sull'esecuzione dei job). Costruito nella build di valutazione: ctest 87 di 87 passati (Thread, JSON, Process, Scheduler).
+- **JSON** (backend `JSONCPP` / `PICOJSON` / `NLOHMANN`): scelto `JSONCPP`, default. Round-trip di double bit-exact su JSONCPP e NLOHMANN; PICOJSON perde il segno di `-0.0`.
 - **Assente**: nessun modulo di rete (HTTP / socket / RPC). La distribuzione su più macchine richiede un trasporto da decidere.
 - Il `CLAUDE.md` di TK4CPP fissa le regole: compilare ed eseguire prima di dichiarare corretto; dichiarare le parti non verificate; numeri a supporto.
 
