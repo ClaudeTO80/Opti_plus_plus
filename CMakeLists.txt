@@ -28,6 +28,21 @@ file(WRITE include/version.h
 #define PRJ_VERSION_TWEAK ${PROJECT_VERSION_TWEAK}\n" )
 #add_test(toDoTest toDo)
 
+# Third-party code lives under 3rdParty/ (git submodules).
+# Only the Thread module of TK4CPP is built, and only when the thread pool is requested.
+if (OPTIPP_WITH_THREADPOOL)
+	set(TK4CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+	set(TK4CPP_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+	foreach(mod UTILITY XML ZIP LOGGING PROCESS JSON CSV JWT CRYPTO ENCODE DB SCHEDULER)
+		set(TK4CPP_BUILD_${mod} OFF CACHE BOOL "" FORCE)
+	endforeach()
+	set(TK4CPP_BUILD_THREAD ON CACHE BOOL "" FORCE)
+	add_subdirectory(3rdParty/TK4CPP)
+endif()
+
+# Oracle test: NSGA-II-cpp (3rdParty, C++23 with <print>, GCC >= 14 or Clang >= 18 with libc++).
+option(OPTIPP_ORACLE_TESTS "Build the NSGA-II-cpp oracle test (needs C++23 <print>)" OFF)
+
 #OPTION(BUILD_TYPE "Build tests." OFF)
 
 #SET(BUILD_TYPE "Static" CACHE STRING "Static")
@@ -48,7 +63,6 @@ file(GLOB AnalysisLib_src "src/*.cpp")
 	add_library(OptiLib STATIC ${AnalysisLib_src})
 
 if (OPTIPP_WITH_THREADPOOL)
-	find_package(TK4CPP 1.7 REQUIRED COMPONENTS Thread)
 	target_link_libraries(OptiLib PUBLIC TK4CPP::Thread)
 	target_compile_definitions(OptiLib PUBLIC OPTIPP_WITH_THREADPOOL)
 endif()
@@ -96,7 +110,27 @@ if(BUILD_TESTING)
 	add_executable(testLatinHyper  ${testLatinHyper_src})
 	include_directories("../../include")
 	target_link_libraries(testLatinHyper OptiLib) 
-	
+
+	add_test(NAME full_factorial COMMAND testFullFact)
+	add_test(NAME full_factorial_rd COMMAND testFullFact_RD)
+	add_test(NAME latin_hypercube COMMAND testLatinHyper)
+
+	add_executable(testAlgorithms test/test_algorithms.cpp)
+	target_link_libraries(testAlgorithms OptiLib)
+	add_test(NAME algorithms COMMAND testAlgorithms)
+
+	if (OPTIPP_ORACLE_TESTS)
+		set(NSGA2_DIR "${CMAKE_SOURCE_DIR}/3rdParty/NSGA-II-cpp/cpp")
+		add_executable(oracleNsga2Cpp
+			test/oracle/nsga2_cpp_oracle.cpp
+			${NSGA2_DIR}/src/individual.cpp
+			${NSGA2_DIR}/src/nsga2.cpp
+			${NSGA2_DIR}/src/utils.cpp
+			${NSGA2_DIR}/src/benchmark.cpp)
+		target_include_directories(oracleNsga2Cpp PRIVATE ${NSGA2_DIR}/include)
+		set_target_properties(oracleNsga2Cpp PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+		add_test(NAME oracle_nsga2_cpp COMMAND oracleNsga2Cpp)
+	endif()
 endif()
 
 #configure_file(version.h.in version.h)

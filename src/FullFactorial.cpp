@@ -47,6 +47,8 @@ bool FullFactorial::generate()
 {
 	auto params=block_->getParameters();
 
+	// levels_ is rebuilt on every call: without this, a second generate() appends levels.
+	levels_.clear();
 	for (auto& curr : params)
 	{
 		if (genopts_.hasOption(curr->name()))
@@ -78,7 +80,8 @@ bool FullFactorial::generate()
 			auto min = currParam->lb();// bounds_[i].first;
 			auto max = currParam->ub();//bounds_[i].second;
 			int numDiscr = levels_[i];
-			double step = (max - min) / (numDiscr - 1);
+			// One level on a continuous parameter takes its lower bound (avoids 0/0 = NaN).
+			double step = numDiscr > 1 ? (max - min) / (numDiscr - 1) : 0.0;
 
 			for (int j = 0; j < numDiscr; ++j)
 				currVar.push_back(min + step * j);
