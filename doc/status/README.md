@@ -61,7 +61,7 @@ Bug confermati con AddressSanitizer sul codice originale (scratch, fuori dal rep
 - Full Factorial con 1 livello su parametro continuo: valore `-nan`.
 
 Bug letti dal codice, non ancora riprodotti né risolti:
-- `RobustDesignGenerator` (API originale): `variance` usata come deviazione standard; `Model::run()` in modalità robusta aggiunge gli obiettivi `mean_` / `stdvar_` a ogni chiamata; `objs.size()/3` è un numero magico. La nuova `RobustDesignAlgorithm` non ha questi problemi, ma la vecchia classe è ancora usata da `Model`.
+- `RobustDesignGenerator` (API originale): il valore dei parametri è ora esposto come deviazione standard (`stdDeviation`, prima `variance`); `Model::run()` in modalità robusta aggiunge gli obiettivi `mean_` / `stdvar_` una sola volta; `objs.size()/3` sostituito dal numero di obiettivi base. La nuova `RobustDesignAlgorithm` non usa questa classe, ma la vecchia è ancora usata da `Model`.
 - Codice morto: `FileDoeGenerator.cpp` commentato, `LatinHypercubeOptions` non usata.
 
 ### OptiLib (rimosso dai riferimenti)

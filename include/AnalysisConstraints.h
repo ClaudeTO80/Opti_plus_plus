@@ -32,7 +32,7 @@ namespace AnalysisGenerator
 		double lb();
 		double ub();
 		std::vector<double> values();
-		bool isSatisfed(double value)
+		bool isSatisfied(double value)
 		{
 			switch (type_)
 			{

@@ -19,8 +19,8 @@ bool RobustDesignGenerator::generate()
 		
 		for (int i = 0; i < dim; ++i)
 		{
-			if (variance_[i])
-				distr.push_back(normal_distribution<double>(curr[i], variance_[i]));
+			if (stdDev_[i])
+				distr.push_back(normal_distribution<double>(curr[i], stdDev_[i]));
 			else
 				distr.push_back(normal_distribution<double>(curr[i], 1));
 		}
@@ -30,7 +30,7 @@ bool RobustDesignGenerator::generate()
 			currSample.reserve(dim);
 			for (int j = 0; j < dim; ++j)
 			{ 
-				if (variance_[j])
+				if (stdDev_[j])
 					currSample.push_back(distr[j](generator));
 				else
 					currSample.push_back(curr[j]);

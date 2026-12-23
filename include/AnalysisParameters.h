@@ -25,7 +25,7 @@ namespace AnalysisGenerator
 	{
 	public:
 		
-		enum varianceType {ABSOLUTE_,PERCENTAGE_};
+		enum deviationType {ABSOLUTE_,PERCENTAGE_};
 
 		//int numDiscr() { return numDiscr_; };
 		//void numDiscr(int value) { numDiscr_ = value; };
@@ -88,14 +88,22 @@ namespace AnalysisGenerator
 		*/
 		int size() { return dim_; }
 
-		void variance(double value, varianceType type) 
+		/**
+		@brief Sets the standard deviation of the parameter, used by robust design.
+		@details RobustDesignGenerator uses the value as the standard deviation of a normal perturbation.
+		         ABSOLUTE_: the perturbation has standard deviation equal to value.
+		         PERCENTAGE_: the standard deviation is value * x / 100, where x is the current value of the parameter.
+		@param value Standard deviation, in the units given by type.
+		@param type ABSOLUTE_ or PERCENTAGE_.
+		*/
+		void stdDeviation(double value, deviationType type) 
 		{
-			variance_ = value;
-			vartype_ = type;
+			stdDeviation_ = value;
+			deviationType_ = type;
 		}
 
-		double variance() { return variance_; }
-		varianceType varType() { return vartype_; }
+		double stdDeviation() { return stdDeviation_; }
+		deviationType stdDeviationType() { return deviationType_; }
 		
 	private:
 
@@ -120,8 +128,8 @@ namespace AnalysisGenerator
 		double ub_{ 0 };      			/**< Upper bound of parameter @since 0.1.0*/
 		int dim_{ 0 };                  /**< Number of element belonging to vectorial parameter @since 0.1.0*/
 		//int numDiscr_{ 2 };             /**< Detailed description after the member */
-		double variance_{ 0 };
-		varianceType vartype_{ ABSOLUTE_ };
+		double stdDeviation_{ 0 };
+		deviationType deviationType_{ ABSOLUTE_ };
 	};
 
 	class AnalysisParameterCreator
@@ -174,8 +182,8 @@ namespace AnalysisGenerator
 			param->dim_ = src->dim_;
 			param->values_.reserve(src->values_.size());
 			param->values_.assign(src->values_.begin(), src->values_.end());
-			param->variance_ = src->variance_;
-			param->vartype_ = src->vartype_;
+			param->stdDeviation_ = src->stdDeviation_;
+			param->deviationType_ = src->deviationType_;
 			return std::shared_ptr<AnalysisParameter>(param);
 		}
 	};

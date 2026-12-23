@@ -10,7 +10,7 @@ namespace AnalysisGenerator
 	public:
 		RobustDesignOptions() {
 			addOption("numSamples", 10);
-			addOption("variances", 1);
+			addOption("stdDeviations", 1);
 		}
 	};
 
@@ -18,10 +18,10 @@ namespace AnalysisGenerator
 	{
 	public:
 		RobustDesignGenerator(	const std::vector<double>& input,
-								const std::vector<double>& var,
+								const std::vector<double>& stdDev,
 								int samples) :
 								basicSample_(input),
-								variance_(var),
+								stdDev_(stdDev),
 								numSamples_(samples){}
 
 		virtual bool generate() override;
@@ -34,7 +34,7 @@ namespace AnalysisGenerator
 		std::vector<std::vector<double>> basicSamples_;
 		std::vector<double> basicSample_;
 		//std::vector<std::vector<double>> output_;
-		std::vector<double> variance_;
+		std::vector<double> stdDev_;
 		int numSamples_;
 	};
 }

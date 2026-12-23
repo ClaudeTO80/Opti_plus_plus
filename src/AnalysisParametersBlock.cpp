@@ -303,7 +303,7 @@ void AnalysisParametersBlock::setConstraintSatisfied(int indSample, int indConst
 	satisfied_[indSample][indConstr] = value;
 }
 
-void AnalysisParametersBlock::setSampleFeasibile(int indSample, bool value)
+void AnalysisParametersBlock::setSampleFeasible(int indSample, bool value)
 {
 	if (indSample < 0 || indSample >= (int)feasibile_.size())
 		return;

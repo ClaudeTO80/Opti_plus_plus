@@ -66,5 +66,7 @@ namespace AnalysisGenerator
 		std::function<bool(std::shared_ptr<AnalysisParametersBlock>&, int)> postFeas_{ nullptr };
 		bool robustDesign_{ false };
 		int numSamples_{ 0 };
+		/// Names of the objectives of the block before robust design added mean_/stdvar_ (recorded on the first robust run).
+		std::vector<std::string> robustBaseObjNames_;
 	};
 }

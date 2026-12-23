@@ -3,21 +3,11 @@
 #include <memory>
 #include <random>
 #include <cstdint>
-#include <random>
-#include <cstdint>
 #include "DoeGenerator.h"
 #include "AnalysisOptions.h"
 
 namespace AnalysisGenerator
 {
-	class LatinHypercubeOptions : GeneratorOptions
-	{
-	public:
-		LatinHypercubeOptions() {
-			addOption("numSamples", 10);
-		}
-	};
-
 	class LatinHypercube : public DoeGenerator
 	{
 	public:

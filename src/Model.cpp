@@ -100,12 +100,30 @@ void Model::run()
 
 	if (robustDesign_)
 	{
-		auto objs = block_->getObjectives();
-		for_each(objs.begin(), objs.end(), [&](const shared_ptr<AnalysisObjective>&curr)
+		auto findObjective = [this](const string& name) -> shared_ptr<AnalysisObjective>
 		{
-			block_->addObjective(string("mean_").append(curr->name()), curr->dir());
-			block_->addObjective(string("stdvar_").append(curr->name()), AnalysisObjective::ObjDir::MIN_);
-		});
+			for (const auto& o : block_->getObjectives())
+				if (o->name() == name)
+					return o;
+			return nullptr;
+		};
+
+		// The base objectives are recorded on the first robust run only. mean_/stdvar_ are added once:
+		// a second run() must not duplicate them.
+		if (robustBaseObjNames_.empty())
+			for (const auto& o : block_->getObjectives())
+				robustBaseObjNames_.push_back(o->name());
+
+		for (const auto& name : robustBaseObjNames_)
+		{
+			auto base = findObjective(name);
+			if (!base)
+				throw logic_error("Model::run: robust base objective '" + name + "' no longer in the block");
+			if (!findObjective("mean_" + name))
+				block_->addObjective(string("mean_") + name, base->dir());
+			if (!findObjective("stdvar_" + name))
+				block_->addObjective(string("stdvar_") + name, AnalysisObjective::ObjDir::MIN_);
+		}
 	}
 
 	block_->addSamples(mat);
@@ -126,23 +144,24 @@ void Model::run()
 			cout << "Starting evaluation of solution " << i + 1 << " of " << dim << endl;
 			ret = objf_(block_, i);
 
-			vector<double> variances;
+			vector<double> stdDevs;
 			auto params=block_->getParameters();
-			variances.reserve(params.size());
+			stdDevs.reserve(params.size());
 			for_each(params.begin(), params.end(), [&](const shared_ptr<AnalysisParameter>& curr)
 			{
-				if (curr->varType() == AnalysisParameter::ABSOLUTE_)
-					variances.push_back(curr->variance());
-				else if (curr->varType() == AnalysisParameter::PERCENTAGE_)
-					variances.push_back(curr->variance() * block_->getValue(curr->name(), i) / 100);
+				if (curr->stdDeviationType() == AnalysisParameter::ABSOLUTE_)
+					stdDevs.push_back(curr->stdDeviation());
+				else if (curr->stdDeviationType() == AnalysisParameter::PERCENTAGE_)
+					stdDevs.push_back(curr->stdDeviation() * block_->getValue(curr->name(), i) / 100);
 			});
 
-			RobustDesignGenerator rdg(block_->getSample(i)->getValues(),variances,numSamples_);
+			RobustDesignGenerator rdg(block_->getSample(i)->getValues(),stdDevs,numSamples_);
 			rdg.generate();
 			auto rdgMatrix = rdg.getMatrix();
 			auto tempBlock = block_->clone();
+			const int numBaseObjs = (int)robustBaseObjNames_.size();
 			vector<vector<double>> objs;
-			objs.resize(tempBlock->getObjectives().size());
+			objs.resize(numBaseObjs);
 
 			for_each(objs.begin(), objs.end(), [&](vector<double>& curr) 
 			{
@@ -151,7 +170,7 @@ void Model::run()
 
 			tempBlock->addSamples(rdgMatrix);
 			auto allBasicObjs = block_->getSampleObjectives(i);
-			for (int k = 0; k < (int)objs.size()/3; ++k)
+			for (int k = 0; k < numBaseObjs; ++k)
 				objs[k][0] = allBasicObjs->getValues()[k];
 
 			for (int j = 1; j <= numSamples_; ++j)
@@ -162,17 +181,16 @@ void Model::run()
 				{
 					auto allObjs = tempBlock->getSampleObjectives(j);
 
-					for (int k = 0; k < (int)objs.size() / 3; ++k)
+					for (int k = 0; k < numBaseObjs; ++k)
 						objs[k][j] = allObjs->getValues()[k];
 				}
 			}
 
-			int pos = (int)objs.size() / 3;
-			for (int k = 0; k < pos; ++k)
+			for (int k = 0; k < numBaseObjs; ++k)
 			{
-				auto currName = tempBlock->getObjectives()[k]->name();
-				block_->setObjective(string("mean_").append(currName), Utils::StatisticTools::mean(objs[k]), i);
-				block_->setObjective(string("stdvar_").append(currName), Utils::StatisticTools::stdVariance(objs[k]), i);
+				const auto& currName = robustBaseObjNames_[k];
+				block_->setObjective(string("mean_") + currName, Utils::StatisticTools::mean(objs[k]), i);
+				block_->setObjective(string("stdvar_") + currName, Utils::StatisticTools::stdVariance(objs[k]), i);
 			}
 		}
 
@@ -183,10 +201,10 @@ void Model::run()
 
 			for (int j = 0; j < numConstr; ++j)
 			{
-				auto satisfied = constr[j]->isSatisfed(block_->getSampleConstraint(i, j));
+				auto satisfied = constr[j]->isSatisfied(block_->getSampleConstraint(i, j));
 				block_->setConstraintSatisfied(i, j, satisfied);
 				if (!satisfied)
-					block_->setSampleFeasibile(i, false);
+					block_->setSampleFeasible(i, false);
 			}
 		}
 	}
@@ -196,8 +214,8 @@ void Model::run()
 
 namespace
 {
-	/// Violation of one constraint in the convention g(x) <= 0 when satisfied (same rules as AnalysisConstraint::isSatisfed).
-	/// A NaN value counts as violated, as it does in isSatisfed.
+	/// Violation of one constraint in the convention g(x) <= 0 when satisfied (same rules as AnalysisConstraint::isSatisfied).
+	/// A NaN value counts as violated, as it does in isSatisfied.
 	double constraintViolation(AnalysisConstraint::ConstrType type, double lb, double ub,
 	                           const std::vector<double>& allowed, double value)
 	{

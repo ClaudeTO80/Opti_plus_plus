@@ -57,6 +57,6 @@ const shared_ptr <GeneratorOption>& GeneratorOptions::getOption(string name)
 	if (hasOption(name))
 		return opts_.find(name)->second;
 
-	throw Optipp_MissionOptionException("Missing option " +  name);
+	throw Optipp_MissingOptionException("Missing option " +  name);
 }
 	

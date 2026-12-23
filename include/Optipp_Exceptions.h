@@ -1,12 +1,12 @@
 #pragma once
 #include <exception>
 
-class Optipp_MissionOptionException : public std::exception
+class Optipp_MissingOptionException : public std::exception
 {
 public:
-	Optipp_MissionOptionException(std::string msg)
+	Optipp_MissingOptionException(std::string msg)
 	{
-		msg_ = "Optipp_MissionOptionException: " + msg;
+		msg_ = "Optipp_MissingOptionException: " + msg;
 	}
 
 	const char * what() const throw () 

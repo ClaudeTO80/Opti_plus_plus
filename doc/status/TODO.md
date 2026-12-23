@@ -16,13 +16,13 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 4. ✅ Latin Hypercube con più variabili che campioni (PR #3). Verificato: 5 variabili, 3 campioni, nessun crash; test di regressione in `test_algorithms`.
 5. ✅ Stato azzerato a ogni `generate()` per Latin Hypercube e Full Factorial (PR #3). Verificato: chiamata ripetuta con output corretto.
 6. ✅ Full Factorial con 1 livello su parametro continuo: lower bound invece di NaN (PR #3). Verificato: valore 0.0 per `[0,1]`.
-7. ⬜ Robust design (`RobustDesignGenerator`, vecchia API): `variance` usata come deviazione standard; `Model::run()` aggiunge `mean_`/`stdvar_` a ogni chiamata; `objs.size()/3` magico. Nota: la nuova `RobustDesignAlgorithm` non ha questi problemi, ma la vecchia classe resta in uso da `Model`.
+7. ✅ Robust design (`RobustDesignGenerator`, vecchia API). `Model::run()` aggiunge `mean_`/`stdvar_` una sola volta (test `robust_objectives`, verificato anche con mutante che fallisce); `objs.size()/3` sostituito dal numero di obiettivi base; API `variance` rinominata `stdDeviation`, perché il valore è usato come deviazione standard (test `test_FullFactorial_RD`). Per `PERCENTAGE_` la deviazione standard è `valore * x / 100`.
 8. ✅ `Model::run()` lancia errore se `setObjf` non è impostata (PR #2).
-9. ⬜ Test di regressione per gli indici del Full Factorial (tabella attesa) come test automatico. Parziale: `test_algorithms` copre FF e LH via Explorer.
-10. ⬜ CI GitHub Actions (GCC 13 e 14, Clang, Linux), build seriale, thread pool e oracolo.
-11. ⬜ Codice morto (`FileDoeGenerator.cpp`, `LatinHypercubeOptions`) e refusi (`Mission`, `Satisfed`, `Feasibile`).
-12. ⬜ Test dedicato per i flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO`.
-13. ⬜ `include/version.h` viene riscritto da CMake a ogni configurazione: aggiungerlo a `.gitignore` o generarlo fuori dai sorgenti.
+9. ✅ Test di regressione per gli indici del Full Factorial (`full_factorial_indices`): tabella confrontata con un oracolo nell'ordine standard (primo fattore più veloce). Verificato: 18 righe, 2 × 3 × 3 livelli.
+10. ⬜ CI GitHub Actions: workflow `.github/workflows/ci.yml` creato (GCC 13 seriale e thread pool, Clang 18, GCC 14 con oracolo). Verificato in locale: GCC 13 thread pool, Clang 18 seriale. Da verificare: GCC 14 con oracolo (non disponibile in locale) e l'esecuzione su GitHub.
+11. ✅ Codice morto rimosso (`FileDoeGenerator.h/.cpp`, `LatinHypercubeOptions`) e refusi corretti (`Optipp_MissingOptionException`, `isSatisfied`, `setSampleFeasible`). Verificato: build e 7/7 test.
+12. ✅ Test dedicato per i flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO` (`dump_flags`): righe contate contro un oracolo nel test.
+13. ✅ `include/version.h` escluso da git (`.gitignore`) e rimosso dall'indice. CMake continua a generarlo a ogni configurazione.
 
 ## Fase 1 — Valutazione dei repository di riferimento
 

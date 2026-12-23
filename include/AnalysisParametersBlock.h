@@ -276,7 +276,7 @@ namespace AnalysisGenerator
 		@details
 		@since 0.1.0.0
 		*/
-		void setSampleFeasibile(int indSample, bool value);
+		void setSampleFeasible(int indSample, bool value);
 
 		/**
 		@brief
@@ -342,7 +342,7 @@ namespace AnalysisGenerator
 		/**
 		For each constraint in @ref samplesConstr_, keeps information if they are satisfied (true) or broken (true)
 		@since 0.1.0.0
-		@sa setConstraintSatisfied setSampleFeasibile
+		@sa setConstraintSatisfied setSampleFeasible
 		*/
 		std::vector<std::vector<bool>> satisfied_;
 
@@ -350,7 +350,7 @@ namespace AnalysisGenerator
 		For each sample in @ref samples_, keeps information if they are feasible (i.e. all constraints are satisfied) or 
 		unfeasible (i.e. at least one costraint is broken)
 		@since 0.1.0.0
-		@sa setConstraintSatisfied setSampleFeasibile
+		@sa setConstraintSatisfied setSampleFeasible
 		*/
 		std::vector<bool> feasibile_;
 

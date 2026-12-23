@@ -20,9 +20,9 @@ int main()
 	auto varY=block->addParameter("y", -1, 1);
 	auto varZ=block->addParameter("z", 0, 10);
 
-	varX->variance(.08, AnalysisParameter::varianceType::PERCENTAGE_);
-	varY->variance(1, AnalysisParameter::varianceType::ABSOLUTE_);
-	varZ->variance(1.3, AnalysisParameter::varianceType::ABSOLUTE_);
+	varX->stdDeviation(.08, AnalysisParameter::deviationType::PERCENTAGE_);
+	varY->stdDeviation(1, AnalysisParameter::deviationType::ABSOLUTE_);
+	varZ->stdDeviation(1.3, AnalysisParameter::deviationType::ABSOLUTE_);
 
 	block->addObjective("o1", AnalysisObjective::MIN_);
 	block->addObjective("o2", AnalysisObjective::MAX_);

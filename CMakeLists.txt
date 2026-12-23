@@ -119,6 +119,18 @@ if(BUILD_TESTING)
 	target_link_libraries(testAlgorithms OptiLib)
 	add_test(NAME algorithms COMMAND testAlgorithms)
 
+	add_executable(testFullFactIndices test/test_FullFactorial_indices.cpp)
+	target_link_libraries(testFullFactIndices OptiLib)
+	add_test(NAME full_factorial_indices COMMAND testFullFactIndices)
+
+	add_executable(testDumpFlags test/test_dump_flags.cpp)
+	target_link_libraries(testDumpFlags OptiLib)
+	add_test(NAME dump_flags COMMAND testDumpFlags)
+
+	add_executable(testRobustObjectives test/test_robust_objectives.cpp)
+	target_link_libraries(testRobustObjectives OptiLib)
+	add_test(NAME robust_objectives COMMAND testRobustObjectives)
+
 	if (OPTIPP_ORACLE_TESTS)
 		set(NSGA2_DIR "${CMAKE_SOURCE_DIR}/3rdParty/NSGA-II-cpp/cpp")
 		add_executable(oracleNsga2Cpp
