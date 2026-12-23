@@ -25,6 +25,19 @@ namespace AnalysisGenerator
 		for (std::size_t i = 0; i < bounds_.size(); ++i)
 			if (!(bounds_[i].first <= bounds_[i].second))
 				throw std::invalid_argument("Problem: lower bound greater than upper bound for variable " + std::to_string(i));
+		variableBounds_.reserve(bounds_.size());
+		for (const auto& b : bounds_)
+			variableBounds_.emplace_back(b.first, b.second);
+	}
+
+	bool Problem::withinBounds(const std::vector<double>& x) const
+	{
+		if (x.size() != variableBounds_.size())
+			return false;
+		for (std::size_t i = 0; i < x.size(); ++i)
+			if (!variableBounds_[i].isSatisfied(x[i]))
+				return false;
+		return true;
 	}
 
 	Evaluation Problem::evaluate(const std::vector<double>& x) const
@@ -50,10 +63,10 @@ namespace AnalysisGenerator
 
 	double totalViolation(const std::vector<double>& constraints)
 	{
+		static const UpperBounded kConstraintBound(0.0);  // g(x) <= 0 is satisfied
 		double v = 0.0;
 		for (double g : constraints)
-			if (g > 0.0)
-				v += g;
+			v += kConstraintBound.violation(g);
 		return v;
 	}
 }

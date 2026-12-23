@@ -5,6 +5,7 @@
 #include <map>
 #include <algorithm>
 #include <memory>
+#include "Bounds.h"
 
 namespace AnalysisGenerator
 {
@@ -71,6 +72,15 @@ namespace AnalysisGenerator
 		@since 0.1.0
 		*/
 		std::vector<double> values() { return values_; }
+
+		/**
+		@brief Tells whether a value is admissible for this parameter
+		@details Delegates to the bound of the parameter: a ValuesList when the parameter has fixed values,
+		otherwise a DoubleBounded built from @ref lb_ and @ref ub_. Only scalar values are checked.
+		@param value Value to check
+		@return true if value satisfies the bound
+		*/
+		bool isSatisfied(double value) const { return bound_->isSatisfied(value); }
 		
 		/**
 		@brief Returns name of parameter
@@ -122,6 +132,8 @@ namespace AnalysisGenerator
 		bool appendValues(double lb, double ub, double step );
 		bool appendValues(double lb, double ub, int numElems);
 		bool appendValues(const std::vector<double>& values);
+		void refreshBound();
+		std::shared_ptr<const Bound> bound_ = std::make_shared<DoubleBounded>(0.0, 0.0);
 		std::string name_{ "" };		/**< Name of parameter. It must be a non empty string @since 0.1.0*/
 		std::vector<double> values_;    /**< Allowed values of parameter. If empty, lower and upper bpunds must be defined. Otherwise bounds values are neglected. @since 0.1.0*/
 		double lb_{ 0 };      			/**< Lower bound of parameter @since 0.1.0*/
@@ -184,6 +196,7 @@ namespace AnalysisGenerator
 			param->values_.assign(src->values_.begin(), src->values_.end());
 			param->stdDeviation_ = src->stdDeviation_;
 			param->deviationType_ = src->deviationType_;
+			param->refreshBound();
 			return std::shared_ptr<AnalysisParameter>(param);
 		}
 	};

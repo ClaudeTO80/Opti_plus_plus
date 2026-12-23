@@ -131,6 +131,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testRobustObjectives OptiLib)
 	add_test(NAME robust_objectives COMMAND testRobustObjectives)
 
+	add_executable(testBounds test/test_bounds.cpp)
+	target_link_libraries(testBounds OptiLib)
+	add_test(NAME bounds COMMAND testBounds)
+
 	if (OPTIPP_ORACLE_TESTS)
 		set(NSGA2_DIR "${CMAKE_SOURCE_DIR}/3rdParty/NSGA-II-cpp/cpp")
 		add_executable(oracleNsga2Cpp

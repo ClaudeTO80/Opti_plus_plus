@@ -44,6 +44,7 @@ AnalysisConstraint::AnalysisConstraint(std::string name, double lb, double ub)
 		ub_ = ub;
 		av_.clear();
 	}
+	buildBound();
 }
 
 AnalysisConstraint::AnalysisConstraint(std::string name, ConstrType type, double value)
@@ -65,6 +66,7 @@ AnalysisConstraint::AnalysisConstraint(std::string name, ConstrType type, double
 
 		av_.clear();
 	}
+	buildBound();
 }
 
 AnalysisConstraint::AnalysisConstraint(std::string name, std::vector<double> values)
@@ -76,6 +78,7 @@ AnalysisConstraint::AnalysisConstraint(std::string name, std::vector<double> val
 	type_ = AnalysisConstraint::AV_;
 	av_.clear();
 	av_.assign(values.begin(), values.end());
+	buildBound();
 }
 
 std::shared_ptr<AnalysisConstraint> AnalysisConstraintCreator::createConstraint(std::string name, double lb, double ub)
@@ -188,3 +191,15 @@ const int AnalysisConstraints::findElement(string name)
 		return temp->second;
 }
 
+
+
+void AnalysisConstraint::buildBound()
+{
+	switch (type_)
+	{
+	case LB_: bound_ = std::make_shared<LowerBounded>(lb_); break;
+	case UB_: bound_ = std::make_shared<UpperBounded>(ub_); break;
+	case AV_: bound_ = std::make_shared<ValuesList>(av_); break;
+	default:  bound_ = std::make_shared<DoubleBounded>(lb_, ub_); break;
+	}
+}
