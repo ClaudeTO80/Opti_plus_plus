@@ -22,6 +22,9 @@ namespace AnalysisGenerator
 			block_->evalCorrCoeff();
 		}
 
+		/// Number of worker threads for objective evaluation (1 = serial). Effective only when built with OPTIPP_WITH_THREADPOOL.
+		void setThreads(std::size_t threads) { threads_ = threads ? threads : 1; }
+
 		void setRobustDesign(bool value, int numSamples)
 		{
 			robustDesign_ = value;
@@ -29,6 +32,8 @@ namespace AnalysisGenerator
 		}
 
 	private:
+		std::vector<bool> evalObjectives(std::size_t dim);
+		std::size_t threads_{ 1 };
 		std::shared_ptr<AnalysisParametersBlock> block_;
 		std::shared_ptr<Generator> generator_;
 		std::function<bool(std::shared_ptr<AnalysisParametersBlock>&, int)> objf_;

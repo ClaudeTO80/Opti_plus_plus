@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include "optipp.h"
+#include "Optipp.h"
 
 using namespace std;
 using namespace AnalysisGenerator;
@@ -44,7 +44,7 @@ int main()
 	//model.setBlock(block);
 	model.setObjf(objf);
 	model.run();
-	model.dumpSamples(R"(C:\tmp\samples_FF.txt)", 0);// , OPTIPP_DUMP_FEAS | OPTIPP_DUMP_PARETO);
+	model.dumpSamples("samples_FF.txt", 0);// , OPTIPP_DUMP_FEAS | OPTIPP_DUMP_PARETO);
 	block->evalCorrCoeff();
 	return 0;
-}
+}

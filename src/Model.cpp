@@ -1,6 +1,11 @@
 #include "Model.h"
 #include "AnalysisConstraints.h"
 #include "RobustDesign.h"
+#include <future>
+#include <stdexcept>
+#ifdef OPTIPP_WITH_THREADPOOL
+#include "TK4CPP/ThreadPool/ThreadPool.h"
+#endif
 
 using namespace std;
 using namespace AnalysisGenerator;
@@ -28,8 +33,64 @@ void Model::setBlock(std::shared_ptr<AnalysisParametersBlock>& block)
 	return;
 }
 
+std::vector<bool> Model::evalObjectives(std::size_t dim)
+{
+	std::vector<bool> ok(dim, false);
+
+	// A sample whose objective function throws is marked as failed and the run goes on.
+	auto evalOne = [this](std::size_t i) -> bool
+	{
+		try
+		{
+			return objf_(block_, (int)i);
+		}
+		catch (const std::exception& e)
+		{
+			std::cerr << "Objective evaluation failed for sample " << i + 1 << ": " << e.what() << std::endl;
+			return false;
+		}
+	};
+
+#ifdef OPTIPP_WITH_THREADPOOL
+	if (threads_ > 1 && dim > 1)
+	{
+		TK4CPP::TP::ThreadPoolConfig cfg;
+		cfg.minThreads = threads_;
+		cfg.maxThreads = threads_;
+		TK4CPP::TP::ThreadPool pool(cfg);
+		pool.start();
+
+		std::vector<std::future<bool>> futures;
+		futures.reserve(dim);
+		for (std::size_t i = 0; i < dim; ++i)
+		{
+			auto fut = pool.submitWithFuture([&evalOne, i]() { return evalOne(i); });
+			if (!fut)
+				throw std::runtime_error("Model::evalObjectives: thread pool refused sample " + std::to_string(i + 1));
+			futures.push_back(std::move(*fut));
+		}
+
+		for (std::size_t i = 0; i < dim; ++i)
+			ok[i] = futures[i].get();
+
+		pool.shutdown();
+		return ok;
+	}
+#endif
+
+	for (std::size_t i = 0; i < dim; ++i)
+	{
+		std::cout << "Starting evaluation of solution " << i + 1 << " of " << dim << std::endl;
+		ok[i] = evalOne(i);
+	}
+	return ok;
+}
+
 void Model::run()
 {
+	if (!objf_)
+		throw std::logic_error("Model::run: objective function not set (call setObjf first)");
+
 	generator_->generate();
 	auto mat = generator_->getMatrix();
 
@@ -46,13 +107,21 @@ void Model::run()
 	block_->addSamples(mat);
 	auto dim = block_->getNumSamples();
 
+	// Basic objectives: independent per sample, so they can run in parallel.
+	// Robust design keeps the serial path, because it adds samples to a cloned block per sample.
+	std::vector<bool> basicOk;
+	if (!robustDesign_)
+		basicOk = evalObjectives(dim);
+
 	for (int i = 0; i < (int)dim; ++i)
 	{
-		cout << "Starting evaluation of solution " << i + 1 << " of " << dim << endl;
-		auto ret = objf_(block_, i);
+		bool ret = basicOk.empty() ? false : basicOk[i];
 
 		if (robustDesign_)
 		{
+			cout << "Starting evaluation of solution " << i + 1 << " of " << dim << endl;
+			ret = objf_(block_, i);
+
 			vector<double> variances;
 			auto params=block_->getParameters();
 			variances.reserve(params.size());
@@ -83,9 +152,9 @@ void Model::run()
 
 			for (int j = 1; j <= numSamples_; ++j)
 			{
-				auto ret = objf_(tempBlock, j);
+				bool ok = objf_(tempBlock, j);
 
-				if (ret)
+				if (ok)
 				{
 					auto allObjs = tempBlock->getSampleObjectives(j);
 
@@ -101,27 +170,20 @@ void Model::run()
 				block_->setObjective(string("mean_").append(currName), Utils::StatisticTools::mean(objs[k]), i);
 				block_->setObjective(string("stdvar_").append(currName), Utils::StatisticTools::stdVariance(objs[k]), i);
 			}
-
 		}
 
 		if (ret)
 		{
 			vector<shared_ptr<AnalysisConstraint>> constr = block_->getConstraints();
-			auto sampleConstr = block_->getSampleConstraints(i);
 			int numConstr=(int)constr.size();
 
 			for (int j = 0; j < numConstr; ++j)
 			{
-				auto ret = constr[j]->isSatisfed(block_->getSampleConstraints(i, j));
-				block_->setConstraintSatisfied(i, j, ret);
-				if (!ret)
-					block_->setSampleFeasibile(i,false);
+				auto satisfied = constr[j]->isSatisfed(block_->getSampleConstraint(i, j));
+				block_->setConstraintSatisfied(i, j, satisfied);
+				if (!satisfied)
+					block_->setSampleFeasibile(i, false);
 			}
-
-			/*if (objf_(block_, i) && postFeas_)
-				postFeas_(block_, i);*/
-
-
 		}
 	}
 

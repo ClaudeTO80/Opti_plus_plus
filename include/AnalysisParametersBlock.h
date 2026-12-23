@@ -110,7 +110,7 @@ namespace AnalysisGenerator
 		already defined in analysis parameters set.
 		@since 0.1.0.0
 		*/
-		shared_ptr<AnalysisParameter> addParameter(std::shared_ptr<AnalysisParameter> param);
+		std::shared_ptr<AnalysisParameter> addParameter(std::shared_ptr<AnalysisParameter> param);
 
 		/**
 		@brief Adds a double bounded parameter to analysis parameters set
