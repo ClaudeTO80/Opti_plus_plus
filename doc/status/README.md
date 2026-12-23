@@ -48,12 +48,14 @@ Verifiche eseguite (sandbox, Ubuntu 24.04):
 | `test_algorithms` con `testModelAdapter` | GCC 13.3, thread pool (`OPTIPP_WITH_THREADPOOL=ON`) | tutti i controlli passati, anche con 4 thread |
 | `test_algorithms` con `testModelAdapter` | GCC 13.3, ASan + UBSan, Debug | exit 0; nessun report dei sanitizer |
 | Mutazione del mapping dei vincoli (`max` → `min` in `constraintViolation`) | GCC 13.3, serial | `testModelAdapter` fallisce: 1 check su `violation`; ripristinato, passa di nuovo |
+| Regressione voce 21: `Explorer` e `Model` con obiettivo che lancia, seriale vs 4 thread | GCC 13.3, Debug | risultati identici; il secondo run parallelo riusa il pool; mutazione dell'ordine dei risultati: 24 check falliti, ripristinato e verde |
+| `test_algorithms` con TSan (voce 22) | GCC 13.3, `-fsanitize=thread`, thread pool | exit 0, 0 warning ThreadSanitizer; rivelatore verificato con un data race volutamente introdotto (1 warning) |
 | NSGA-II nativo, fronte LOTZ (PR #3) | Debug | seed 4 e 5, 1000 generazioni, popolazione 100: 21 di 21. Con 300 generazioni e popolazione 40: 12–18 di 21. Tempo ≈ 12.9 s per 5 seed in Debug |
 
 Note sulle verifiche:
 - Il NSGA-II nativo richiede circa 1000 generazioni con popolazione 100 per coprire tutto il fronte LOTZ. Non è ancora ottimizzato né confrontato con NSGA-II-cpp a parità di valutazioni.
 - L'oracolo richiede GCC ≥ 14 o Clang ≥ 18 con libc++, perché NSGA-II-cpp usa `<print>`. Con GCC 13 l'oracolo non si compila e va escluso da CMake (`OPTIPP_ORACLE_TESTS=OFF`, default).
-- Non verificato: TSan, Clang, Windows/MSVC, build shared, `find_package` da install di terzi, robust design con valutazioni fallite (un NaN può propagarsi alla media).
+- Non verificato: Clang, Windows/MSVC, build shared, `find_package` da install di terzi, robust design con valutazioni fallite (un NaN può propagarsi alla media).
 
 Bug confermati con AddressSanitizer sul codice originale (scratch, fuori dal repo) e ora risolti:
 - Latin Hypercube con più parametri che campioni: SEGV in `generateIndicesMatrix`.
@@ -83,7 +85,7 @@ Bug letti dal codice, non ancora riprodotti né risolti:
 ```
 Problem                          limiti, sensi, vincoli, funzione obiettivo
 Algorithm::run()                 -> Result
-  Algorithm::evaluateBatch()     serial, oppure TK4CPP::TP::ThreadPool se threads > 1
+  Algorithm::evaluateBatch()     serial, oppure TK4CPP::TP::ThreadPool persistente (creato alla prima chiamata parallela) se threads > 1
   Explorer(FullFactorial|LHS)    campionamento DOE su Problem
   Optimizer -> Nsga2             NSGA-II nativo (valori reali)
   RobustDesignAlgorithm          wrapper: perturba i punti di Pareto di un algoritmo base
