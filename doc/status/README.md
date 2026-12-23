@@ -1,0 +1,116 @@
+# Opti++ — README di progetto
+
+Aggiornato al 2026-12-23, dopo il merge della PR #3. Descrive cosa esiste, cosa è stato verificato e cosa no.
+
+## Obiettivo intermedio
+
+Una libreria C++ di semplice uso per eseguire algoritmi di ottimizzazione:
+- **in locale**, con parallelismo su thread (fatto, vedi sotto);
+- **in modo distribuito**, su più processi e poi macchine (da fare).
+
+Repository di riferimento:
+- `ClaudeTO80/Opti_plus_plus` (questo repo);
+- `ClaudeTO80/OptiLib` (prototipo di modello di ottimizzazione, dipende da Poco; non usato);
+- `ClaudeTO80/TK4CPP` (framework modulare C++23, sottomodulo in `3rdParty/TK4CPP`);
+- `SaturnTsen/NSGA-II-cpp` (NSGA-II in C++23, sottomodulo in `3rdParty/NSGA-II-cpp`, usato solo come oracolo di test).
+
+## Stato del codice
+
+### Opti_plus_plus (libreria)
+
+Componenti esistenti:
+- **DOE**: `FullFactorial`, `LatinHypercube`, `RobustDesignGenerator` (API originale, `Generator` / `DoeGenerator`).
+- **Modello**: `Model` con `AnalysisParametersBlock`. Valutazione seriale o su thread pool.
+- **Algoritmi** (PR #3): classe base `Algorithm` con `run()` che restituisce `Result` (`x`, `f`, `violation`, `pareto`, `fStd`). Derivate:
+  - `Explorer`: esplorazione con `FullFactorial` o `LatinHypercube` su un `Problem`;
+  - `Optimizer` con `Nsga2`: NSGA-II nativo a valori reali (non-dominated sort, crowding distance, SBX, mutazione polinomiale, dominanza con vincoli);
+  - `RobustDesignAlgorithm`: avvolge un algoritmo di base e perturba i suoi punti di Pareto. Il nome è diverso da `RobustDesignGenerator` apposta.
+- **Problema**: `Problem` (limiti, versi di ottimizzazione `Sense`, numero di vincoli, funzione obiettivo). `Evaluation` con flag `failed`: un'eccezione o un NaN nella funzione obiettivo rende il campione fallito, con violazione `+inf`.
+- **Pareto** (`AnalysisGenerator::Pareto`): `dominates`, `constrainedDominates`, `nonDominatedSort`, `crowdingDistance`.
+
+Modifiche pubblicate su `master`:
+- **PR #2** (merge `1b3695f`): build ripristinata; metodi dichiarati e mai definiti implementati; flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO` corretti (erano invertiti); test portabili; esecuzione parallela opzionale con `OPTIPP_WITH_THREADPOOL` (default OFF, richiede C++23) e `Model::setThreads(n)`; `Model::run()` lancia errore se `setObjf` non è stata chiamata.
+- **PR #3** (merge `a7796a7`): fix del Latin Hypercube (più variabili che campioni, stato azzerato a ogni `generate()`, sottoinsiemi per variabile, seme `setSeed`); fix del Full Factorial (stato azzerato, un solo livello senza NaN); nuova gerarchia `Problem` / `Algorithm` / `Explorer` / `Optimizer` / `Nsga2` / `RobustDesignAlgorithm`; sottomoduli in `3rdParty/`; `CMakeLists.txt` aggiornato con `add_subdirectory(3rdParty/TK4CPP)` (solo modulo Thread) e opzione `OPTIPP_ORACLE_TESTS` (default OFF).
+- **PR di documentazione** (questo file): stato dopo la PR #3, in `doc/status/`.
+
+Verifiche eseguite (sandbox, Ubuntu 24.04):
+
+| Verifica | Compilatore | Risultato |
+|---|---|---|
+| Build seriale, test originali (PR #2) | GCC 13.3, Debug | 3 test, exit 0. `testFullFact` 175 campioni = 7·5·5 |
+| Latin Hypercube (PR #2) | GCC 13.3 | 1000 campioni: ogni variabile occupa 1000 strati distinti su 1000 |
+| Thread pool (PR #2) | GCC 13.3 | output identico al seriale per 1, 2, 4, 8 thread su 400 campioni; 0.166 s (1 thread) vs 0.09 s (2 thread) su 2 core |
+| `TK4CPP::Thread` (PR #2) | GCC 13.3 | ctest 1 di 1 (ThreadPool.Tests, 4.2 s) |
+| `test_algorithms` (PR #3) | GCC 13.3, serial | tutti i controlli passati; ctest 4/4 |
+| `test_algorithms` (PR #3) | GCC 13.3, thread pool | ctest 4/4 |
+| Oracolo NSGA-II-cpp (PR #3) | GCC 14.2, `OPTIPP_ORACLE_TESTS=ON` | ctest 5/5; l'oracolo copre 21 punti su 21 del fronte LOTZ |
+| Test con AddressSanitizer e UBSan (PR #3) | GCC 14 | nessun report dei sanitizer |
+| NSGA-II nativo, fronte LOTZ (PR #3) | Debug | seed 4 e 5, 1000 generazioni, popolazione 100: 21 di 21. Con 300 generazioni e popolazione 40: 12–18 di 21. Tempo ≈ 12.9 s per 5 seed in Debug |
+
+Note sulle verifiche:
+- Il NSGA-II nativo richiede circa 1000 generazioni con popolazione 100 per coprire tutto il fronte LOTZ. Non è ancora ottimizzato né confrontato con NSGA-II-cpp a parità di valutazioni.
+- L'oracolo richiede GCC ≥ 14 o Clang ≥ 18 con libc++, perché NSGA-II-cpp usa `<print>`. Con GCC 13 l'oracolo non si compila e va escluso da CMake (`OPTIPP_ORACLE_TESTS=OFF`, default).
+- Non verificato: TSan, Clang, Windows/MSVC, build shared, `find_package` da install di terzi, robust design con valutazioni fallite (un NaN può propagarsi alla media).
+
+Bug confermati con AddressSanitizer sul codice originale (scratch, fuori dal repo) e ora risolti:
+- Latin Hypercube con più parametri che campioni: SEGV in `generateIndicesMatrix`.
+- Latin Hypercube e Full Factorial con `generate()` chiamato due volte: SEGV / heap overflow alla seconda chiamata.
+- Full Factorial con 1 livello su parametro continuo: valore `-nan`.
+
+Bug letti dal codice, non ancora riprodotti né risolti:
+- `RobustDesignGenerator` (API originale): `variance` usata come deviazione standard; `Model::run()` in modalità robusta aggiunge gli obiettivi `mean_` / `stdvar_` a ogni chiamata; `objs.size()/3` è un numero magico. La nuova `RobustDesignAlgorithm` non ha questi problemi, ma la vecchia classe è ancora usata da `Model`.
+- Codice morto: `FileDoeGenerator.cpp` commentato, `LatinHypercubeOptions` non usata.
+
+### OptiLib
+- Prototipo "Design / Model / Element / Value / Bounds / DesignSet" con `ModelFactory`. Circa 800 righe.
+- Non compila: `UUIDHandler.h` include `Poco/UUID.h` (Poco non installato nella sandbox); `Value.h` usa `std::shared_ptr` senza `<memory>`.
+- `Solution.h` è vuota; `Model` non ha un algoritmo di run; `Bounds` è un wrapper di `std::function<bool(std::any)>`.
+- Valutazione: non portare il codice così com'è. Il solo concetto utile è la separazione Design / Bounds. Il resto va riscritto sopra l'API di Opti++, che è già più avanti.
+- Da decidere: tenerlo in `3rdParty/` come riferimento oppure rimuoverlo dai riferimenti (voce 40 del TODO).
+
+### TK4CPP (dipendenze candidate)
+- Framework C++23, CMake ≥ 3.23, MIT, `find_package(TK4CPP)`.
+- **Thread** (`TK4CPP::Thread`, namespace `TK4CPP::TP`): verificato. Usato da Opti++ per la valutazione parallela (`OPTIPP_WITH_THREADPOOL`), sottomodulo in `3rdParty/TK4CPP` con `add_subdirectory` limitato al modulo Thread.
+- **Process** (`TK4CPP::Process`, `run_sync`, `start_detached`, limiti di risorse): candidato per i worker distribuiti. Non ancora costruito né verificato su Linux.
+- **Scheduler** (SQLite, job cron/interval): candidato per l'orchestrazione. Non ancora costruito.
+- **JSON** (backend `JSONCPP` / `PICOJSON` / `NLOHMANN`): candidato per lo scambio di campioni e risultati tra processi. Non ancora costruito.
+- **Assente**: nessun modulo di rete (HTTP / socket / RPC). La distribuzione su più macchine richiede un trasporto da decidere.
+- Il `CLAUDE.md` di TK4CPP fissa le regole: compilare ed eseguire prima di dichiarare corretto; dichiarare le parti non verificate; numeri a supporto.
+
+## Architettura attuale
+
+```
+Problem                          limiti, sensi, vincoli, funzione obiettivo
+Algorithm::run()                 -> Result
+  Algorithm::evaluateBatch()     serial, oppure TK4CPP::TP::ThreadPool se threads > 1
+  Explorer(FullFactorial|LHS)    campionamento DOE su Problem
+  Optimizer -> Nsga2             NSGA-II nativo (valori reali)
+  RobustDesignAlgorithm          wrapper: perturba i punti di Pareto di un algoritmo base
+
+Model::run() (API originale)
+  generator_->generate()         -> matrice campioni (serial)
+  block_->addSamples(mat)
+  evalObjectives(dim)            -> serial, oppure thread pool se threads > 1
+  per campione: vincoli (serial), feasibility
+  robust design: percorso seriale (clona il blocco per campione)
+```
+
+Lacuna: `Model` / `AnalysisParametersBlock` e la gerarchia `Problem` / `Algorithm` non sono ancora collegati. Manca un adattatore da `AnalysisParametersBlock` a `Problem`.
+
+## Piano di integrazione (aggiornato)
+
+1. ✅ Locale parallelo con `TK4CPP::Thread` (PR #2).
+2. ✅ Algoritmi con base class comune: `Explorer`, `Nsga2`, `RobustDesignAlgorithm` (PR #3).
+3. Adattatore `Model` → `Problem`, così che `Model` usi la nuova gerarchia. Da decidere se migrare anche `RobustDesignGenerator`.
+4. Distribuito senza rete: worker come processi con `TK4CPP::Process`, scambio via file JSON (job di campioni, risultati con obiettivi, vincoli, stato). Il coordinatore raccoglie i risultati.
+5. Distribuito in rete: trasporto da scegliere. Opzioni: nuovo modulo TK4CPP (HTTP / socket), oppure riuso di `LauncherRestService` (da verificare dove è).
+6. API unica: `optimize(problem, algorithm, executor)` con executor `Serial`, `ThreadPool`, `ProcessPool`.
+
+## Convenzioni
+
+- Codice e commenti in inglese, Doxygen. Conversazione in italiano.
+- Opti++ è ancora C++17 in modalità standard; con `OPTIPP_WITH_THREADPOOL=ON` diventa C++23 (richiesto da TK4CPP). Migrazione completa da decidere.
+- Ogni affermazione di stato va accompagnata da un comando eseguito e dai numeri.
+- Flusso di default per le modifiche al repo: branch dedicato, commit, push, pull request, merge su `master` se la verifica è passata. Il branch di default del repo è `master`, non `main`.
+- Il clone di lavoro `/home/claude/opti_plus_plus` ha origin `https://github.com/ClaudeTO80/opti_plus_plus`, che reindirizza al nome canonico `Opti_plus_plus`.
+- Per le API GitHub in sandbox si usa REST (`gh api`); GraphQL non è disponibile.

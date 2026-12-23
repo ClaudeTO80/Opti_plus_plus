@@ -1,0 +1,78 @@
+# Opti++ — TODO
+
+Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di default: branch dedicato, PR, merge su `master` se la verifica passa.
+
+## Stato dei merge
+
+- PR #2 → `master` (`1b3695f`): build ripristinata, esecuzione parallela opzionale (TK4CPP::Thread).
+- PR #3 → `master` (`a7796a7`): classe base `Algorithm`, `Explorer`, `Nsga2`, `RobustDesignAlgorithm`, sottomoduli in `3rdParty/`, fix del Latin Hypercube e del Full Factorial.
+
+## Fase 0 — Libreria Opti_plus_plus
+
+1. ✅ Build ripristinata (PR #2). Verificato: GCC 13.3, Debug.
+2. ✅ Metodi dichiarati e mai definiti implementati (PR #2).
+3. ✅ Test portabili (PR #2).
+4. ✅ Latin Hypercube con più variabili che campioni (PR #3). Verificato: 5 variabili, 3 campioni, nessun crash; test di regressione in `test_algorithms`.
+5. ✅ Stato azzerato a ogni `generate()` per Latin Hypercube e Full Factorial (PR #3). Verificato: chiamata ripetuta con output corretto.
+6. ✅ Full Factorial con 1 livello su parametro continuo: lower bound invece di NaN (PR #3). Verificato: valore 0.0 per `[0,1]`.
+7. ⬜ Robust design (`RobustDesignGenerator`, vecchia API): `variance` usata come deviazione standard; `Model::run()` aggiunge `mean_`/`stdvar_` a ogni chiamata; `objs.size()/3` magico. Nota: la nuova `RobustDesignAlgorithm` non ha questi problemi, ma la vecchia classe resta in uso da `Model`.
+8. ✅ `Model::run()` lancia errore se `setObjf` non è impostata (PR #2).
+9. ⬜ Test di regressione per gli indici del Full Factorial (tabella attesa) come test automatico. Parziale: `test_algorithms` copre FF e LH via Explorer.
+10. ⬜ CI GitHub Actions (GCC 13 e 14, Clang, Linux), build seriale, thread pool e oracolo.
+11. ⬜ Codice morto (`FileDoeGenerator.cpp`, `LatinHypercubeOptions`) e refusi (`Mission`, `Satisfed`, `Feasibile`).
+12. ⬜ Test dedicato per i flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO`.
+13. ⬜ `include/version.h` viene riscritto da CMake a ogni configurazione: aggiungerlo a `.gitignore` o generarlo fuori dai sorgenti.
+
+## Fase 1 — Valutazione dei repository di riferimento
+
+14. ✅ OptiLib valutato: non compila (manca Poco). Non si porta il codice; resta da decidere se tenerlo come riferimento (voce 40).
+15. ✅ TK4CPP `Thread` costruito e installato (PR #2), poi integrato come sottomodulo (PR #3).
+16. ⬜ TK4CPP `Process`: costruire, verificare `run_sync` e cattura dell'output su Linux.
+17. ⬜ TK4CPP `JSON`: scegliere il backend per lo scambio di campioni. Criterio: round-trip di un campione con valori double invariati.
+18. ⬜ TK4CPP `Scheduler`: valutare se serve alla Fase 3.
+
+## Fase 2 — Esecuzione locale parallela
+
+19. ✅ `OPTIPP_WITH_THREADPOOL` e `Model::setThreads()` (PR #2). Verificato: output identico per 1, 2, 4, 8 thread; 0.166 s → 0.09 s su 2 core.
+20. ✅ Eccezioni e NaN della funzione obiettivo: il campione è marcato fallito (PR #2 per `Model`, PR #3 per `Algorithm`). Verificato con test in `test_algorithms`.
+21. ⬜ Test di regressione `Model` (seriale e parallelo) con un'eccezione reale.
+22. ⬜ TSan sul percorso parallelo (libreria ricompilata con `-fsanitize=thread`).
+23. ⬜ Migrazione a C++23 dell'intera libreria (oggi C++17, C++23 solo con l'opzione thread pool).
+
+## Fase 3 — Esecuzione distribuita senza rete
+
+24. ⬜ Formato JSON di scambio: job (campioni, parametri, obiettivi, vincoli) e risultati (obiettivi, vincoli, stato per campione).
+25. ⬜ Worker: eseguibile che legge il job, valuta i campioni, scrive i risultati.
+26. ⬜ `ProcessPool` con `TK4CPP::Process`: raccolta risultati, timeout, processi falliti. Criterio: stesso risultato del seriale.
+
+## Fase 4 — Esecuzione distribuita in rete
+
+27. ⬜ Trasporto: nuovo modulo TK4CPP (HTTP / socket) oppure `LauncherRestService` (da verificare dove sia).
+28. ⬜ Coordinatore e worker su due macchine; autenticazione con `TK4CPP::JWT` (opzionale).
+29. ⬜ Test di guasto: worker che cade a metà job, il job viene rilanciato.
+
+## Fase 5 — API e documentazione
+
+30. ⬜ Chiamata unica `optimize(problem, algorithm, executor)` con esempi in `examples/`.
+31. ⬜ Doxygen su tutti i simboli pubblici, senza warning.
+32. ⬜ Aggiornare il `README.md` del repo (oggi descrizione originale, con solo due metodi).
+
+## Fase 6 — Algoritmi (PR #3)
+
+33. ✅ Decisione: port nativo di NSGA-II, NSGA-II-cpp come oracolo.
+34. ✅ Classe base `Algorithm` con `run()` che restituisce `Result`. Derivate: `Explorer`, `Optimizer` (con `Nsga2`), `RobustDesignAlgorithm`.
+35. ✅ Valutazione dei batch in `Algorithm::evaluateBatch()`: seriale o thread pool, stesso codice.
+36. ✅ NSGA-II nativo a valori reali: non-dominated sort, crowding distance, SBX, mutazione polinomiale, dominanza con vincoli. Verificato: fronte LOTZ 21/21 (seed 4 e 5, popolazione 100, 1000 generazioni).
+37. ✅ Test di riferimento: NSGA-II-cpp come oracolo su LOTZ, fronte 21/21 (`ctest -R oracle_nsga2_cpp`, richiede GCC ≥ 14).
+38. ✅ `3rdParty/`: sottomoduli `NSGA-II-cpp` (oracolo, non compilato nella libreria) e `TK4CPP` (`add_subdirectory`, solo modulo Thread).
+39. ⬜ Ottimizzare il NSGA-II: oggi servono ~1000 generazioni per la copertura LOTZ con popolazione 100. Confronto a parità di valutazioni con NSGA-II-cpp.
+40. ⬜ OptiLib: decidere se tenerlo come riferimento in `3rdParty/` (oggi non compila) o rimuoverlo dai riferimenti.
+41. ⬜ Robust design: gestire perturbazioni fallite (oggi media e deviazione standard diventano NaN se un campione è infinito).
+42. ⬜ Esplorazione con altri metodi (es. campionamento casuale) e base class per algoritmi futuri.
+43. ⬜ Adattatore `AnalysisParametersBlock` → `Problem`, per collegare `Model` alla gerarchia `Algorithm`.
+
+## Note aperte
+
+- Il repo `Opti_plus_plus` si chiama anche `opti_plus_plus` nei link: il remoto risponde con un redirect. Usare `ClaudeTO80/Opti_plus_plus`.
+- Il TODO di TK4CPP segnala Clang e Windows non verificati.
+- Oracle: richiede GCC ≥ 14 o Clang ≥ 18 con libc++ (`<print>`).
