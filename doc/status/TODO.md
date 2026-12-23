@@ -28,9 +28,9 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 
 14. ✅ OptiLib valutato: non compila (manca Poco). Non si porta il codice; resta da decidere se tenerlo come riferimento (voce 40).
 15. ✅ TK4CPP `Thread` costruito e installato (PR #2), poi integrato come sottomodulo (PR #3).
-16. ⬜ TK4CPP `Process`: costruire, verificare `run_sync` e cattura dell'output su Linux.
-17. ⬜ TK4CPP `JSON`: scegliere il backend per lo scambio di campioni. Criterio: round-trip di un campione con valori double invariati.
-18. ⬜ TK4CPP `Scheduler`: valutare se serve alla Fase 3.
+16. ✅ TK4CPP `Process`: costruito (GCC 13.3, Debug, `-Werror`, static). `process_tests` e `process_tests_forkpath`: 54 test, 0 check falliti, 4 saltati (cgroup v2 assente). Controllo indipendente di `run_sync` (12 di 12): stdout/stderr separati, exit code 3 non è errore, 4 MB per stream senza deadlock, timeout, eseguibile mancante, nessuna shell. Corretto un bug del test con helper relativo (PR `chore/phase1-evaluation` in TK4CPP).
+17. ✅ TK4CPP `JSON`: scelto `JSONCPP` (default). Round-trip di 1.999.562 double finiti: JSONCPP e NLOHMANN bit-exact; PICOJSON perde il segno di `-0.0`. Suite JSON: JSONCPP 36 passati; PICOJSON e NLOHMANN 35 passati e 1 saltato.
+18. ✅ TK4CPP `Scheduler`: non serve alla Fase 3. È un pianificatore cron/intervallo con persistenza SQLite; le esecuzioni dei job non hanno timeout (README dello Scheduler). Il pool di processi della Fase 3 usa `Process`.
 
 ## Fase 2 — Esecuzione locale parallela
 
