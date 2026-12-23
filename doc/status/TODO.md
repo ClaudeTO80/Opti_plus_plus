@@ -6,6 +6,7 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 
 - PR #2 → `master` (`1b3695f`): build ripristinata, esecuzione parallela opzionale (TK4CPP::Thread).
 - PR #3 → `master` (`a7796a7`): classe base `Algorithm`, `Explorer`, `Nsga2`, `RobustDesignAlgorithm`, sottomoduli in `3rdParty/`, fix del Latin Hypercube e del Full Factorial.
+- `feat/model-algorithm-adapter` → `master`: `Model::run(Algorithm&)`, adattatore `Model` → `Problem`, OptiLib rimosso dai riferimenti.
 
 ## Fase 0 — Libreria Opti_plus_plus
 

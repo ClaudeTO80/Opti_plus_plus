@@ -1,6 +1,6 @@
 # Opti++ — README di progetto
 
-Aggiornato al 2026-12-23, dopo il merge della PR #3. Descrive cosa esiste, cosa è stato verificato e cosa no.
+Aggiornato al 2026-12-23, dopo il merge di `feat/model-algorithm-adapter` (adattatore `Model` → `Algorithm`). Descrive cosa esiste, cosa è stato verificato e cosa no.
 
 ## Obiettivo intermedio
 
@@ -30,7 +30,7 @@ Componenti esistenti:
 Modifiche pubblicate su `master`:
 - **PR #2** (merge `1b3695f`): build ripristinata; metodi dichiarati e mai definiti implementati; flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO` corretti (erano invertiti); test portabili; esecuzione parallela opzionale con `OPTIPP_WITH_THREADPOOL` (default OFF, richiede C++23) e `Model::setThreads(n)`; `Model::run()` lancia errore se `setObjf` non è stata chiamata.
 - **PR #3** (merge `a7796a7`): fix del Latin Hypercube (più variabili che campioni, stato azzerato a ogni `generate()`, sottoinsiemi per variabile, seme `setSeed`); fix del Full Factorial (stato azzerato, un solo livello senza NaN); nuova gerarchia `Problem` / `Algorithm` / `Explorer` / `Optimizer` / `Nsga2` / `RobustDesignAlgorithm`; sottomoduli in `3rdParty/`; `CMakeLists.txt` aggiornato con `add_subdirectory(3rdParty/TK4CPP)` (solo modulo Thread) e opzione `OPTIPP_ORACLE_TESTS` (default OFF).
-- **PR di documentazione** (questo file): stato dopo la PR #3, in `doc/status/`.
+- **`feat/model-algorithm-adapter`**: `Model::run(Algorithm&)` con l'adattatore `Model` → `Problem`, test `testModelAdapter`; OptiLib rimosso dai riferimenti; stato e TODO aggiornati in `doc/status/`.
 
 Verifiche eseguite (sandbox, Ubuntu 24.04):
 
