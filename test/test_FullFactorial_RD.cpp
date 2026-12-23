@@ -56,7 +56,7 @@ int main()
 	model.setObjf(objf);
 	model.setRobustDesign(true,2000);
 	model.run();
-	model.dumpSamples(R"(C:\tmp\samples_FF_RD.txt)", 0);// , OPTIPP_DUMP_FEAS | OPTIPP_DUMP_PARETO);
+	model.dumpSamples("samples_FF_RD.txt", 0);// , OPTIPP_DUMP_FEAS | OPTIPP_DUMP_PARETO);
 	block->evalCorrCoeff();
 	return 0;
-}
+}

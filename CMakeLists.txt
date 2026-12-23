@@ -6,6 +6,14 @@ endif (POLICY CMP0048)
 
 project(Opti++ VERSION 0.1.0.0)
 
+# Parallel evaluation uses TK4CPP::Thread, which requires C++23 (std::expected).
+option(OPTIPP_WITH_THREADPOOL "Evaluate samples in parallel with TK4CPP::Thread" OFF)
+if (OPTIPP_WITH_THREADPOOL)
+  set(OPTIPP_CXX_STD 23)
+else()
+  set(OPTIPP_CXX_STD 17)
+endif()
+
 include(CTest)
 
 set(PROJECT_VERSION_STRING "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}.${PROJECT_VERSION_TWEAK}")
@@ -27,9 +35,9 @@ file(WRITE include/version.h
 #SET_PROPERTY(CACHE BUILD_TYPE PROPERTY STRINGS "Static" "Shared" "Both") 
 
 if(MSVC)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /std:c++17")
+	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /std:c++${OPTIPP_CXX_STD}")
 elseif ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU")
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu++17")
+	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu++${OPTIPP_CXX_STD}")
 	#SET_PROPERTY(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "RelWithDebInfo" "MinSizeRe") 
 	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")
 endif(MSVC)
@@ -38,6 +46,12 @@ file(GLOB AnalysisLib_src "src/*.cpp")
 #message( ${AnalysisLib_src} )
 #IF(${BUILD_TYPE} MATCHES "Static" OR ${BUILD_TYPE} MATCHES "Both")
 	add_library(OptiLib STATIC ${AnalysisLib_src})
+
+if (OPTIPP_WITH_THREADPOOL)
+	find_package(TK4CPP 1.7 REQUIRED COMPONENTS Thread)
+	target_link_libraries(OptiLib PUBLIC TK4CPP::Thread)
+	target_compile_definitions(OptiLib PUBLIC OPTIPP_WITH_THREADPOOL)
+endif()
 	
 	set_target_properties( OptiLib 
     PROPERTIES
