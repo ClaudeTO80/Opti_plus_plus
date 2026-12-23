@@ -9,12 +9,14 @@ AnalysisParameter::AnalysisParameter(std::string name, double lb, double ub)
 	name_ = name;
 	lb_ = lb;
 	ub_ = ub;
+	refreshBound();
 }
 
 AnalysisParameter::AnalysisParameter(string name, const vector<double>& values)
 {
 	name_ = name;
 	values_ = values;
+	refreshBound();
 }
 
 AnalysisParameter::AnalysisParameter(string name, double lb, double ub, int dim)
@@ -23,12 +25,14 @@ AnalysisParameter::AnalysisParameter(string name, double lb, double ub, int dim)
 	lb_ = lb;
 	ub_ = ub;
 	dim_ = dim;
+	refreshBound();
 }
 
 AnalysisParameter::AnalysisParameter(string name, const vector<double>& values, int dim)
 {
 	name_ = name;
 	values_ = values;
+	refreshBound();
 }
 
 std::shared_ptr<AnalysisParameter> AnalysisParameters::addParameter(shared_ptr<AnalysisParameter>& param)
@@ -132,6 +136,7 @@ bool  AnalysisParameter::setBounds(double lb, double ub)
 		lb_=lb;
 		ub_=ub;
 		values_.clear();
+		refreshBound();
 		return true;
 	}
 	
@@ -149,6 +154,7 @@ bool  AnalysisParameter::setValues(double lb, double ub, double step )
 	else
 	{
 		values_=temp;
+		refreshBound();
 		return true;
 	}
 	
@@ -164,6 +170,7 @@ bool  AnalysisParameter::setValues(double lb, double ub, int numElems)
 	else
 	{
 		values_=temp;
+		refreshBound();
 		return true;
 	}
 }
@@ -176,6 +183,7 @@ bool  AnalysisParameter::setValues(const vector<double>& values)
 	else
 	{
 		values_=values;
+		refreshBound();
 		return true;
 	}
 }
@@ -191,6 +199,7 @@ bool  AnalysisParameter::appendValues(double lb, double ub, double step )
 	{
 		values_.reserve(values_.size()+temp.size());
 		values_.insert(values_.end(), temp.begin(), temp.end());
+		refreshBound();
 		return true;
 	}
 }
@@ -206,6 +215,7 @@ bool  AnalysisParameter::appendValues(double lb, double ub, int numElems)
 	{
 		values_.reserve(values_.size()+temp.size());
 		values_.insert(values_.end(), temp.begin(), temp.end());
+		refreshBound();
 		return true;
 	}
 }
@@ -219,6 +229,15 @@ bool  AnalysisParameter::appendValues(const vector<double>& values)
 	{
 		values_.reserve(values_.size()+values.size());
 		values_.insert(values_.end(), values.begin(), values.end());
+		refreshBound();
 		return true;
 	}
+}
+
+void AnalysisParameter::refreshBound()
+{
+	if (!values_.empty())
+		bound_ = std::make_shared<ValuesList>(values_);
+	else
+		bound_ = std::make_shared<DoubleBounded>(lb_, ub_);
 }

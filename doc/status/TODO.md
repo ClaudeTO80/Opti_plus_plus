@@ -71,6 +71,8 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 41. ⬜ Robust design: gestire perturbazioni fallite (oggi media e deviazione standard diventano NaN se un campione è infinito).
 42. ⬜ Esplorazione con altri metodi (es. campionamento casuale) e base class per algoritmi futuri.
 43. ✅ Adattatore `AnalysisParametersBlock` → `Problem`: `Model::run(Algorithm&)`. Verificato: `testModelAdapter` in `test_algorithms` confronta il risultato con un `Problem` scritto a mano (x, f, violazione, pareto identici), seriale e con 4 thread; ASan/UBSan puliti. Limiti: parametri a valori fissi, array e obiettivi `TARGET_` rifiutati.
+44. ✅ Gerarchia dei bound (`include/Bounds.h`): `Bound` astratta con `isSatisfied()` e `violation()`, derivate `FreeBound`, `UpperBounded`, `LowerBounded`, `DoubleBounded`, `ValuesList`. Applicata a `Problem` (bound delle variabili come `DoubleBounded`, vincoli `g(x) <= 0` come `UpperBounded(0)`), `AnalysisConstraint` (bound costruito dal tipo) e `AnalysisParameter` (bound ricostruito alla creazione e alla copia). Verificato: 8/8 test con GCC 13 Debug e Clang 18 Debug; `test_bounds` con ASan/UBSan puliti. Cambi: un vincolo NaN ha violazione `+inf` (prima 0); lista vuota e limiti NaN rifiutati con `std::invalid_argument`.
+45. ⬜ Test dei setter di `AnalysisParameter` (`setBounds`, `setValues`, `appendValues`): oggi sono privati e nessun percorso pubblico li chiama, quindi il ricalcolo del bound dopo una mutazione non è coperto dai test.
 
 ## Note aperte
 

@@ -5,6 +5,7 @@
 #include <map>
 #include <algorithm>
 #include <memory>
+#include "Bounds.h"
 
 namespace AnalysisGenerator
 {
@@ -32,27 +33,7 @@ namespace AnalysisGenerator
 		double lb();
 		double ub();
 		std::vector<double> values();
-		bool isSatisfied(double value)
-		{
-			switch (type_)
-			{
-			case AnalysisGenerator::AnalysisConstraint::LB_:
-				return value >= lb_;
-				break;
-			case AnalysisGenerator::AnalysisConstraint::UB_:
-				return value <= ub_;
-				break;
-			case AnalysisGenerator::AnalysisConstraint::DB_:
-				return  value >= lb_ && value <= ub_;
-				break;
-			case AnalysisGenerator::AnalysisConstraint::AV_:
-				return std::find(av_.begin(), av_.end(), value) != av_.end();
-				break;
-			default:
-				return true;
-				break;
-			}
-		}
+		bool isSatisfied(double value) const { return bound_->isSatisfied(value); }
 
 	private:
 
@@ -60,6 +41,8 @@ namespace AnalysisGenerator
 		AnalysisConstraint(std::string name, double lb, double ub);
 		AnalysisConstraint(std::string name, ConstrType type,double value);
 		AnalysisConstraint(std::string name, std::vector<double> values);
+		void buildBound();
+		std::shared_ptr<const Bound> bound_ = std::make_shared<DoubleBounded>(0.0, 0.0);
 		std::string name_{ "" };		/**< Name of constraint. It must be a non empty string @since 0.1.0*/
 		double lb_{ 0 };
 		double ub_{ 0 };

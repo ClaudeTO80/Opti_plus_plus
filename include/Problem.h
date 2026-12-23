@@ -1,4 +1,5 @@
 #pragma once
+#include "Bounds.h"
 #include <cstddef>
 #include <functional>
 #include <utility>
@@ -14,7 +15,7 @@ namespace AnalysisGenerator
 	/**
 	 * @brief Result of evaluating one decision vector.
 	 * @details Constraints follow the convention g(x) <= 0 when satisfied. The total
-	 *          violation of a point is the sum of max(0, g_k(x)).
+	 *          violation of a point is the sum of UpperBounded(0).violation(g_k(x)), so a NaN constraint is infinitely violated.
 	 */
 	struct Evaluation
 	{
@@ -52,11 +53,18 @@ namespace AnalysisGenerator
 		std::size_t numObjectives() const { return senses_.size(); }
 		std::size_t numConstraints() const { return numConstraints_; }
 
+		/// Admissible range of each decision variable, as DoubleBounded objects.
+		const std::vector<DoubleBounded>& variableBounds() const { return variableBounds_; }
+
+		/// True when x has numVariables() entries and each one satisfies its DoubleBounded.
+		bool withinBounds(const std::vector<double>& x) const;
+
 		/// Evaluates one point. Throws std::invalid_argument if the dimension is wrong.
 		Evaluation evaluate(const std::vector<double>& x) const;
 
 	private:
 		std::vector<std::pair<double, double>> bounds_;
+		std::vector<DoubleBounded> variableBounds_;
 		std::vector<Sense> senses_;
 		std::size_t numConstraints_;
 		Function f_;
