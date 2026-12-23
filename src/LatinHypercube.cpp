@@ -12,8 +12,11 @@ bool LatinHypercube::generateIndicesMatrix()
 	int locSamples = numSamples_;
 	vector<vector<int>> subsets;
 	subsets.reserve(numVars);
+	matrixIndices_.clear();
 	matrixIndices_.reserve(numSamples_);
-	for (int i = 0; i < numSamples_; ++i)
+	// One permutation of the strata per variable: each variable needs numSamples_ strata,
+	// so there are numVars subsets (not numSamples_ of them).
+	for (int j = 0; j < numVars; ++j)
 	{
 		vector<int> currSubset;
 		currSubset.resize(numSamples_);
@@ -29,7 +32,8 @@ bool LatinHypercube::generateIndicesMatrix()
 		for (int j = 0; j < numVars; ++j)
 		{
 			vector<int>& currSubset = subsets[j];
-			auto v1 = rand() % locSamples;
+			std::uniform_int_distribution<int> pick(0, locSamples - 1);
+			auto v1 = pick(gen_);
 			currSample[j] = currSubset[v1];
 			currSubset.erase(begin(currSubset) + v1);
 		}
@@ -45,6 +49,7 @@ bool LatinHypercube::generate()
 	numSamples_ = genopts_.getOption("numSamples")->value<int>();
 
 	auto params = block_->getParameters();
+	bounds_.clear();
 	bounds_.reserve(params.size());
 
 	for (auto& curr : params)

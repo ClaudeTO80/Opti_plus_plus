@@ -1,0 +1,6 @@
+[submodule "3rdParty/TK4CPP"]
+	path = 3rdParty/TK4CPP
+	url = https://github.com/ClaudeTO80/TK4CPP
+[submodule "3rdParty/NSGA-II-cpp"]
+	path = 3rdParty/NSGA-II-cpp
+	url = https://github.com/SaturnTsen/NSGA-II-cpp
