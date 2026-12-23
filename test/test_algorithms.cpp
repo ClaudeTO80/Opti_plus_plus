@@ -1,15 +1,19 @@
-// Unit tests of the algorithm framework: Pareto helpers, Explorer, Nsga2, RobustDesign.
+// Unit tests of the algorithm framework: Pareto helpers, Explorer, Nsga2, RobustDesign, Model adapter.
 // Plain executable: returns 0 when every check passes.
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include "Algorithm.h"
+#include "AnalysisParametersBlock.h"
 #include "Explorer.h"
 #include "FullFactorial.h"
 #include "LatinHypercube.h"
+#include "Model.h"
 #include "Optimizer.h"
 #include "Pareto.h"
 #include "RobustDesignAlgorithm.h"
@@ -282,6 +286,98 @@ static void testRobustDesign()
 	}
 }
 
+// Model::run(Algorithm&): the adapter must match a Problem written by hand, including
+// constraints (DB_ in the block, g(x) <= 0 in the Problem) and failed evaluations.
+static void testModelAdapter()
+{
+	auto block = AnalysisParametersBlock::create();
+	block->addParameter("x0", 0.0, 1.0);
+	block->addParameter("x1", 0.0, 2.0);
+	block->addObjective("f1", AnalysisObjective::MIN_);
+	block->addObjective("f2", AnalysisObjective::MAX_);
+	block->addConstraint("c", 0.5, 2.5);  // feasible when 0.5 <= x0 + x1 <= 2.5
+
+	std::function<bool(shared_ptr<AnalysisParametersBlock>&, int)> objf =
+		[](shared_ptr<AnalysisParametersBlock>& b, int i) -> bool
+	{
+		double x0 = b->getValue("x0", i);
+		double x1 = b->getValue("x1", i);
+		if (x0 > 0.9)
+			return false;  // point that cannot be evaluated: must be marked as failed
+		b->setObjective("f1", x0, i);
+		b->setObjective("f2", x1, i);
+		b->setConstraint("c", x0 + x1, i);
+		return true;
+	};
+
+	Model model;
+	model.setBlock(block);
+	model.setObjf(objf);
+
+	Explorer viaModel(Explorer::Method::FullFactorial, 5);
+	Result rModel = model.run(viaModel);
+
+	Problem byHand({ { 0.0, 1.0 }, { 0.0, 2.0 } }, { Sense::Minimize, Sense::Maximize }, 1,
+		[](const vector<double>& x) {
+			if (x[0] > 0.9)
+				throw runtime_error("x0 > 0.9");
+			double s = x[0] + x[1];
+			Evaluation e;
+			e.objectives = { x[0], x[1] };
+			e.constraints = { std::max(0.5 - s, s - 2.5) };
+			return e;
+		});
+	Explorer viaHand(Explorer::Method::FullFactorial, 5);
+	Result rHand = viaHand.run(byHand);
+
+	CHECK(rModel.x.size() == 25);
+	CHECK(rModel.x == rHand.x);
+	CHECK(rModel.f == rHand.f);
+	CHECK(rModel.violation == rHand.violation);
+	CHECK(rModel.pareto == rHand.pareto);
+	CHECK(!rModel.pareto.empty());
+	for (size_t idx : rModel.pareto)
+		CHECK(rModel.violation[idx] == 0.0 && rModel.x[idx][0] <= 0.9);
+
+	// The block itself is not modified by the run.
+	CHECK(block->getNumSamples() == 0);
+
+	// Parallel evaluation through the adapter: same result as serial (each evaluation has its own block copy).
+	viaModel.setThreads(4);
+	Result rPar = model.run(viaModel);
+	CHECK(rPar.x == rModel.x);
+	CHECK(rPar.f == rModel.f);
+	CHECK(rPar.violation == rModel.violation);
+	viaModel.setThreads(1);
+
+	// Nsga2 through the model: every point of the returned front is feasible.
+	Nsga2 nsga;
+	nsga.setSeed(9);
+	nsga.options.populationSize = 30;
+	nsga.options.generations = 20;
+	Result rNsga = model.run(nsga);
+	CHECK(!rNsga.pareto.empty());
+	for (size_t idx : rNsga.pareto)
+		CHECK(rNsga.violation[idx] == 0.0);
+
+	// Unsupported inputs are rejected with a clear exception, not silently changed.
+	auto fixedBlock = AnalysisParametersBlock::create();
+	fixedBlock->addParameter("d", vector<double>{ 0.0, 1.0 });
+	fixedBlock->addObjective("f", AnalysisObjective::MIN_);
+	Model fixedModel;
+	fixedModel.setBlock(fixedBlock);
+	fixedModel.setObjf(objf);
+	bool rejectedFixed = false;
+	try { fixedModel.run(viaModel); } catch (const std::invalid_argument&) { rejectedFixed = true; }
+	CHECK(rejectedFixed);
+
+	bool rejectedNoObjf = false;
+	Model noObjf;
+	noObjf.setBlock(block);
+	try { noObjf.run(viaModel); } catch (const std::logic_error&) { rejectedNoObjf = true; }
+	CHECK(rejectedNoObjf);
+}
+
 int main()
 {
 	testPareto();
@@ -296,6 +392,7 @@ int main()
 	testConstraint();
 	testFailedEvaluation();
 	testRobustDesign();
+	testModelAdapter();
 
 	if (failures == 0)
 		cout << "test_algorithms: all checks passed" << endl;

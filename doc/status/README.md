@@ -10,7 +10,6 @@ Una libreria C++ di semplice uso per eseguire algoritmi di ottimizzazione:
 
 Repository di riferimento:
 - `ClaudeTO80/Opti_plus_plus` (questo repo);
-- `ClaudeTO80/OptiLib` (prototipo di modello di ottimizzazione, dipende da Poco; non usato);
 - `ClaudeTO80/TK4CPP` (framework modulare C++23, sottomodulo in `3rdParty/TK4CPP`);
 - `SaturnTsen/NSGA-II-cpp` (NSGA-II in C++23, sottomodulo in `3rdParty/NSGA-II-cpp`, usato solo come oracolo di test).
 
@@ -20,7 +19,7 @@ Repository di riferimento:
 
 Componenti esistenti:
 - **DOE**: `FullFactorial`, `LatinHypercube`, `RobustDesignGenerator` (API originale, `Generator` / `DoeGenerator`).
-- **Modello**: `Model` con `AnalysisParametersBlock`. Valutazione seriale o su thread pool.
+- **Modello**: `Model` con `AnalysisParametersBlock`. Valutazione seriale o su thread pool. `Model::run(Algorithm&)` esegue un algoritmo della nuova gerarchia sul problema descritto dal blocco (adattatore `toProblem()`).
 - **Algoritmi** (PR #3): classe base `Algorithm` con `run()` che restituisce `Result` (`x`, `f`, `violation`, `pareto`, `fStd`). Derivate:
   - `Explorer`: esplorazione con `FullFactorial` o `LatinHypercube` su un `Problem`;
   - `Optimizer` con `Nsga2`: NSGA-II nativo a valori reali (non-dominated sort, crowding distance, SBX, mutazione polinomiale, dominanza con vincoli);
@@ -45,6 +44,10 @@ Verifiche eseguite (sandbox, Ubuntu 24.04):
 | `test_algorithms` (PR #3) | GCC 13.3, thread pool | ctest 4/4 |
 | Oracolo NSGA-II-cpp (PR #3) | GCC 14.2, `OPTIPP_ORACLE_TESTS=ON` | ctest 5/5; l'oracolo copre 21 punti su 21 del fronte LOTZ |
 | Test con AddressSanitizer e UBSan (PR #3) | GCC 14 | nessun report dei sanitizer |
+| `test_algorithms` con `testModelAdapter` (adattatore Model → Algorithm) | GCC 13.3, serial | tutti i controlli passati; ctest 4/4 |
+| `test_algorithms` con `testModelAdapter` | GCC 13.3, thread pool (`OPTIPP_WITH_THREADPOOL=ON`) | tutti i controlli passati, anche con 4 thread |
+| `test_algorithms` con `testModelAdapter` | GCC 13.3, ASan + UBSan, Debug | exit 0; nessun report dei sanitizer |
+| Mutazione del mapping dei vincoli (`max` → `min` in `constraintViolation`) | GCC 13.3, serial | `testModelAdapter` fallisce: 1 check su `violation`; ripristinato, passa di nuovo |
 | NSGA-II nativo, fronte LOTZ (PR #3) | Debug | seed 4 e 5, 1000 generazioni, popolazione 100: 21 di 21. Con 300 generazioni e popolazione 40: 12–18 di 21. Tempo ≈ 12.9 s per 5 seed in Debug |
 
 Note sulle verifiche:
@@ -61,12 +64,10 @@ Bug letti dal codice, non ancora riprodotti né risolti:
 - `RobustDesignGenerator` (API originale): `variance` usata come deviazione standard; `Model::run()` in modalità robusta aggiunge gli obiettivi `mean_` / `stdvar_` a ogni chiamata; `objs.size()/3` è un numero magico. La nuova `RobustDesignAlgorithm` non ha questi problemi, ma la vecchia classe è ancora usata da `Model`.
 - Codice morto: `FileDoeGenerator.cpp` commentato, `LatinHypercubeOptions` non usata.
 
-### OptiLib
-- Prototipo "Design / Model / Element / Value / Bounds / DesignSet" con `ModelFactory`. Circa 800 righe.
-- Non compila: `UUIDHandler.h` include `Poco/UUID.h` (Poco non installato nella sandbox); `Value.h` usa `std::shared_ptr` senza `<memory>`.
-- `Solution.h` è vuota; `Model` non ha un algoritmo di run; `Bounds` è un wrapper di `std::function<bool(std::any)>`.
-- Valutazione: non portare il codice così com'è. Il solo concetto utile è la separazione Design / Bounds. Il resto va riscritto sopra l'API di Opti++, che è già più avanti.
-- Da decidere: tenerlo in `3rdParty/` come riferimento oppure rimuoverlo dai riferimenti (voce 40 del TODO).
+### OptiLib (rimosso dai riferimenti)
+- Non era un sottomodulo in `3rdParty/` e non era usato da nessun file del repo: è stato tolto dall'elenco dei riferimenti (voce 40 del TODO).
+- Motivo della scelta: il prototipo non compila (manca Poco) e il solo concetto utile, la separazione Design / Bounds, è già coperto da `Problem`.
+- Il nome `OptiLib` resta come target CMake e nome del file della libreria Opti++: non ha a che fare con il repo esterno.
 
 ### TK4CPP (dipendenze candidate)
 - Framework C++23, CMake ≥ 3.23, MIT, `find_package(TK4CPP)`.
@@ -87,6 +88,13 @@ Algorithm::run()                 -> Result
   Optimizer -> Nsga2             NSGA-II nativo (valori reali)
   RobustDesignAlgorithm          wrapper: perturba i punti di Pareto di un algoritmo base
 
+Model::run(Algorithm&) -> Result  adattatore toProblem():
+  parametri scalari continui  -> limiti delle variabili
+  obiettivi MIN_/MAX_         -> Minimize / Maximize (TARGET_ rifiutato)
+  vincoli LB_/UB_/DB_/AV_     -> g(x) <= 0 quando soddisfatto (NaN = violato)
+  valutazione                 -> copia del blocco con un campione, poi objf_
+  il blocco non viene modificato; parallelismo impostato sull'algoritmo
+
 Model::run() (API originale)
   generator_->generate()         -> matrice campioni (serial)
   block_->addSamples(mat)
@@ -95,13 +103,13 @@ Model::run() (API originale)
   robust design: percorso seriale (clona il blocco per campione)
 ```
 
-Lacuna: `Model` / `AnalysisParametersBlock` e la gerarchia `Problem` / `Algorithm` non sono ancora collegati. Manca un adattatore da `AnalysisParametersBlock` a `Problem`.
+Lacune dell'adattatore: parametri a valori fissi, parametri array e obiettivi `TARGET_` sono rifiutati con `std::invalid_argument`. `Model::run()` originale (generatore) e `RobustDesignGenerator` restano separati dalla nuova gerarchia.
 
 ## Piano di integrazione (aggiornato)
 
 1. ✅ Locale parallelo con `TK4CPP::Thread` (PR #2).
 2. ✅ Algoritmi con base class comune: `Explorer`, `Nsga2`, `RobustDesignAlgorithm` (PR #3).
-3. Adattatore `Model` → `Problem`, così che `Model` usi la nuova gerarchia. Da decidere se migrare anche `RobustDesignGenerator`.
+3. ✅ Adattatore `Model` → `Problem`: `Model::run(Algorithm&)` (verificato in `test_algorithms`). Ancora aperto: decidere se migrare anche `RobustDesignGenerator`.
 4. Distribuito senza rete: worker come processi con `TK4CPP::Process`, scambio via file JSON (job di campioni, risultati con obiettivi, vincoli, stato). Il coordinatore raccoglie i risultati.
 5. Distribuito in rete: trasporto da scegliere. Opzioni: nuovo modulo TK4CPP (HTTP / socket), oppure riuso di `LauncherRestService` (da verificare dove è).
 6. API unica: `optimize(problem, algorithm, executor)` con executor `Serial`, `ThreadPool`, `ProcessPool`.

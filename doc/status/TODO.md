@@ -66,10 +66,10 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 37. ✅ Test di riferimento: NSGA-II-cpp come oracolo su LOTZ, fronte 21/21 (`ctest -R oracle_nsga2_cpp`, richiede GCC ≥ 14).
 38. ✅ `3rdParty/`: sottomoduli `NSGA-II-cpp` (oracolo, non compilato nella libreria) e `TK4CPP` (`add_subdirectory`, solo modulo Thread).
 39. ⬜ Ottimizzare il NSGA-II: oggi servono ~1000 generazioni per la copertura LOTZ con popolazione 100. Confronto a parità di valutazioni con NSGA-II-cpp.
-40. ⬜ OptiLib: decidere se tenerlo come riferimento in `3rdParty/` (oggi non compila) o rimuoverlo dai riferimenti.
+40. ✅ OptiLib rimosso dai riferimenti (`doc/status/README.md`). Non era in `3rdParty/`, quindi non c'era nulla da togliere lì; non compila e nessun file lo usa. Verificato con `grep -ri optilib`: restano solo il target CMake della libreria (che non è il repo esterno) e le note storiche in `doc/status/`.
 41. ⬜ Robust design: gestire perturbazioni fallite (oggi media e deviazione standard diventano NaN se un campione è infinito).
 42. ⬜ Esplorazione con altri metodi (es. campionamento casuale) e base class per algoritmi futuri.
-43. ⬜ Adattatore `AnalysisParametersBlock` → `Problem`, per collegare `Model` alla gerarchia `Algorithm`.
+43. ✅ Adattatore `AnalysisParametersBlock` → `Problem`: `Model::run(Algorithm&)`. Verificato: `testModelAdapter` in `test_algorithms` confronta il risultato con un `Problem` scritto a mano (x, f, violazione, pareto identici), seriale e con 4 thread; ASan/UBSan puliti. Limiti: parametri a valori fissi, array e obiettivi `TARGET_` rifiutati.
 
 ## Note aperte
 
