@@ -8,6 +8,7 @@ Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di d
 - PR #3 → `master` (`a7796a7`): classe base `Algorithm`, `Explorer`, `Nsga2`, `RobustDesignAlgorithm`, sottomoduli in `3rdParty/`, fix del Latin Hypercube e del Full Factorial.
 - `feat/model-algorithm-adapter` → `master`: `Model::run(Algorithm&)`, adattatore `Model` → `Problem`, OptiLib rimosso dai riferimenti.
 - `feat/technique-parameters` → `master`: gerarchia dei parametri delle tecniche (`TechniqueParameters` e derivate), validazione prima dell'esecuzione in `Algorithm::run()`.
+- `feat/phase3-process-pool` → `master`: esecuzione distribuita senza rete (`Wire`, `runWorkerIfRequested`, `ProcessPoolExecutor`, `BatchExecutor` / `Algorithm::setExecutor`), voci 24–26.
 
 ## Fase 0 — Libreria Opti_plus_plus
 
@@ -43,9 +44,9 @@ Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di d
 
 ## Fase 3 — Esecuzione distribuita senza rete
 
-24. ⬜ Formato JSON di scambio: job (campioni, parametri, obiettivi, vincoli) e risultati (obiettivi, vincoli, stato per campione).
-25. ⬜ Worker: eseguibile che legge il job, valuta i campioni, scrive i risultati.
-26. ⬜ `ProcessPool` con `TK4CPP::Process`: raccolta risultati, timeout, processi falliti. Criterio: stesso risultato del seriale.
+24. ✅ Formato JSON di scambio: job (bounds, senses, numero di vincoli, campioni) e risultati (failed, objectives, constraints). Verificato: round trip bit-exact in `test_distributed_wire`, anche con inf, NaN e -0.0; i valori non finiti sono stringhe "nan"/"inf"/"-inf".
+25. ✅ Worker: `runWorkerIfRequested()` con `--optipp-worker <job> <results>`; un punto che lancia diventa `failed`, non errore del worker. Verificato: test in-process del worker e test del pool con worker reale (il binario di test stesso).
+26. ✅ `ProcessPoolExecutor` con `TK4CPP::Process` (`-DOPTIPP_WITH_PROCESSPOOL=ON`): job in bisezione se falliscono, retry per punto, timeout con kill. Criterio: risultati identici al seriale bit per bit (300 punti; NSGA-II 4 generazioni tramite `Algorithm::setExecutor`). Verificato: GCC 13.3 Debug, Linux. Non verificato: Windows, macOS, sanitizer.
 
 ## Fase 4 — Esecuzione distribuita in rete
 
