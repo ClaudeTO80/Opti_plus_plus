@@ -219,6 +219,74 @@ static void testNsga2Deterministic()
 	CHECK(ra.f == rb.f);
 }
 
+// Crowding distance on a front of four points on a line: f = (0,3), (1,2), (2,1), (3,0).
+// Boundary points get infinity; each interior point gets (3-1)/3 from each objective, so 4/3 in total.
+static void testCrowdingDistance()
+{
+	vector<vector<double>> f = { { 0, 3 }, { 1, 2 }, { 2, 1 }, { 3, 0 } };
+	vector<size_t> front = { 0, 1, 2, 3 };
+	auto d = Pareto::crowdingDistance(f, front);
+	CHECK(d.size() == 4);
+	CHECK(std::isinf(d[0]) && std::isinf(d[3]));
+	CHECK(fabs(d[1] - 4.0 / 3.0) < 1e-12);
+	CHECK(fabs(d[2] - 4.0 / 3.0) < 1e-12);
+
+	// Fronts of one or two points are all boundary.
+	vector<size_t> two = { 0, 3 };
+	auto d2 = Pareto::crowdingDistance(f, two);
+	CHECK(std::isinf(d2[0]) && std::isinf(d2[1]));
+}
+
+// Default operators: the mutation index must stay at the tuned value (5), see TODO voce 39.
+static void testNsga2DefaultMutationIndex()
+{
+	OptimizerParameters defaults;
+	CHECK(defaults.etaMutation == 5.0);
+}
+
+// LOTZ-20 at a fixed budget of 300 generations (population 100, about 30k evaluations).
+// Counts how many of 10 seeds recover the whole exact front (21 points). Before the tuning of
+// etaMutation (20 -> 5) the count at 200 generations was 11/30; after it, 27/30 at 200 generations.
+static void testNsga2LotzBudget()
+{
+	const size_t n = 20;
+	auto f = [n](const vector<double>& x) {
+		vector<int> b(n);
+		for (size_t i = 0; i < n; ++i)
+			b[i] = x[i] >= 0.5;
+		int lead = 0;
+		while (lead < (int)n && b[lead])
+			++lead;
+		int trail = 0;
+		while (trail < (int)n && !b[n - 1 - trail])
+			++trail;
+		Evaluation e;
+		e.objectives = { (double)lead, (double)trail };
+		return e;
+	};
+	Problem p(vector<pair<double, double>>(n, { 0.0, 1.0 }), { Sense::Maximize, Sense::Maximize }, 0, f);
+
+	size_t fullRuns = 0;
+	for (unsigned seed = 1; seed <= 10; ++seed)
+	{
+		Nsga2 alg;
+		alg.setSeed(seed);
+		alg.options.populationSize = 100;
+		alg.options.generations = 300;
+		Result r = alg.run(p);
+		set<pair<int, int>> reached;
+		for (size_t idx : r.pareto)
+			reached.insert({ (int)r.f[idx][0], (int)r.f[idx][1] });
+		size_t covered = 0;
+		for (size_t i = 0; i <= n; ++i)
+			if (reached.count({ (int)i, (int)(n - i) }))
+				++covered;
+		if (covered == n + 1)
+			++fullRuns;
+	}
+	CHECK(fullRuns >= 8);
+}
+
 static void testConstraint()
 {
 	// Minimise f = (x0, 1 - x0) subject to x0 >= 0.5 (g = 0.5 - x0 <= 0).
@@ -473,6 +541,9 @@ int main()
 	testNsga2ZDT1();
 	testNsga2LotzExactFront();
 	testNsga2Deterministic();
+	testNsga2DefaultMutationIndex();
+	testNsga2LotzBudget();
+	testCrowdingDistance();
 	testConstraint();
 	testFailedEvaluation();
 	testFailedEvaluationSerialVsParallel();
