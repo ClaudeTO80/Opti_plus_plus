@@ -30,7 +30,7 @@ namespace AnalysisGenerator
 								bool headers = true, 
 								std::ios_base::openmode mode = std::ios_base::out, 
 								std::string separator = " ");
-		void setOptions()
+		void setOptions() override
 		{
 			genopts_.addOption("numSamples", 1000);
 			return;

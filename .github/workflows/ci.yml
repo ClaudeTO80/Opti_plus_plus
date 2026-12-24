@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Serial build, default configuration (C++17).
+          # Serial build, default configuration (C++23).
           - name: gcc-13 serial Debug
             cc: gcc-13
             cxx: g++-13

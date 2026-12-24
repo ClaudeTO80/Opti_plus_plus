@@ -15,7 +15,7 @@ Full Opti++ code is available on <a href="https://github.com" target="_blank"> g
 In web repository it is available Opti++ static library compiled for both VS2017 and MINGW64, Release and Debug configurations, 32 and 64 bit Platforms.
 
 @subsection Optipp_cmake Project configuration via CMake
-Opti++ source code is shipped with CMake file which allows easy and \e ad \e hoc project configuration and creation. Library can be compiled on any operative system which supports CMake 3.10.0 or higher and a C++17 compiler. 
+Opti++ source code is shipped with CMake file which allows easy and \e ad \e hoc project configuration and creation. Library can be compiled on any operative system which supports CMake 3.10.0 or higher and a C++23 compiler. 
 Currently project configuration & creation, compilation and tests have been performed ono Windows10 machines with VS2017 and MINGW64 compilers. This just means that any other operative system and compiler have not been 
 tested yet, but theoretically compilation can be successful if CMake and compiler's pre-requisites are satsfied.
 

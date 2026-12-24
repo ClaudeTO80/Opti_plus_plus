@@ -6,13 +6,9 @@ endif (POLICY CMP0048)
 
 project(Opti++ VERSION 0.1.0.0)
 
-# Parallel evaluation uses TK4CPP::Thread, which requires C++23 (std::expected).
+# The whole library is built as C++23 (required by TK4CPP::Thread and std::expected).
+set(OPTIPP_CXX_STD 23)
 option(OPTIPP_WITH_THREADPOOL "Evaluate samples in parallel with TK4CPP::Thread" OFF)
-if (OPTIPP_WITH_THREADPOOL)
-  set(OPTIPP_CXX_STD 23)
-else()
-  set(OPTIPP_CXX_STD 17)
-endif()
 
 include(CTest)
 

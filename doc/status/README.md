@@ -130,7 +130,7 @@ Lacune dell'adattatore: parametri a valori fissi, parametri array e obiettivi `T
 ## Convenzioni
 
 - Codice e commenti in inglese, Doxygen. Conversazione in italiano.
-- Opti++ è ancora C++17 in modalità standard; con `OPTIPP_WITH_THREADPOOL=ON` diventa C++23 (richiesto da TK4CPP). Migrazione completa da decidere.
+- Opti++ è compilata come C++23 in ogni configurazione (voce 23); `OPTIPP_WITH_THREADPOOL=ON` aggiunge solo il thread pool di TK4CPP.
 - Ogni affermazione di stato va accompagnata da un comando eseguito e dai numeri.
 - Flusso di default per le modifiche al repo: branch dedicato, commit, push, pull request, merge su `master` se la verifica è passata. Il branch di default del repo è `master`, non `main`.
 - Il clone di lavoro `/home/claude/opti_plus_plus` ha origin `https://github.com/ClaudeTO80/opti_plus_plus`, che reindirizza al nome canonico `Opti_plus_plus`.
