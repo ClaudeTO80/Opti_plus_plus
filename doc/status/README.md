@@ -1,6 +1,6 @@
 # Opti++ — README di progetto
 
-Aggiornato al 2026-12-23, dopo il merge di `feat/model-algorithm-adapter` (adattatore `Model` → `Algorithm`). Descrive cosa esiste, cosa è stato verificato e cosa no.
+Aggiornato al 2026-12-24, dopo il merge di `feat/technique-parameters` (gerarchia dei parametri delle tecniche; in precedenza `feat/model-algorithm-adapter`). Descrive cosa esiste, cosa è stato verificato e cosa no.
 
 ## Obiettivo intermedio
 
@@ -20,10 +20,11 @@ Repository di riferimento:
 Componenti esistenti:
 - **DOE**: `FullFactorial`, `LatinHypercube`, `RobustDesignGenerator` (API originale, `Generator` / `DoeGenerator`).
 - **Modello**: `Model` con `AnalysisParametersBlock`. Valutazione seriale o su thread pool. `Model::run(Algorithm&)` esegue un algoritmo della nuova gerarchia sul problema descritto dal blocco (adattatore `toProblem()`).
-- **Algoritmi** (PR #3): classe base `Algorithm` con `run()` che restituisce `Result` (`x`, `f`, `violation`, `pareto`, `fStd`). Derivate:
-  - `Explorer`: esplorazione con `FullFactorial` o `LatinHypercube` su un `Problem`;
-  - `Optimizer` con `Nsga2`: NSGA-II nativo a valori reali (non-dominated sort, crowding distance, SBX, mutazione polinomiale, dominanza con vincoli);
-  - `RobustDesignAlgorithm`: avvolge un algoritmo di base e perturba i suoi punti di Pareto. Il nome è diverso da `RobustDesignGenerator` apposta.
+- **Algoritmi** (PR #3): classe base `Algorithm` con `run()` che restituisce `Result` (`x`, `f`, `violation`, `pareto`, `fStd`). `run()` valida i parametri contro il problema e poi chiama `execute()`, implementato dalle derivate. Derivate:
+  - `Explorer`: esplorazione con `FullFactorial` o `LatinHypercube` su un `Problem`; parametri in `ExplorerParameters`;
+  - `Optimizer` con `Nsga2`: NSGA-II nativo a valori reali (non-dominated sort, crowding distance, SBX, mutazione polinomiale, dominanza con vincoli); parametri in `OptimizerParameters`;
+  - `RobustDesignAlgorithm`: avvolge un algoritmo di base e perturba i suoi punti di Pareto. Il nome è diverso da `RobustDesignGenerator` apposta. Parametri in `RobustDesignParameters`.
+- **Parametri delle tecniche** (`feat/technique-parameters`): base `TechniqueParameters` con `validate()` e `validateFor(problem)`; ogni algoritmo espone i propri parametri come `options` e come `parameters()` (riferimento alla base). Errori con `std::invalid_argument` che nominano il parametro.
 - **Problema**: `Problem` (limiti, versi di ottimizzazione `Sense`, numero di vincoli, funzione obiettivo). `Evaluation` con flag `failed`: un'eccezione o un NaN nella funzione obiettivo rende il campione fallito, con violazione `+inf`.
 - **Pareto** (`AnalysisGenerator::Pareto`): `dominates`, `constrainedDominates`, `nonDominatedSort`, `crowdingDistance`.
 
@@ -51,6 +52,11 @@ Verifiche eseguite (sandbox, Ubuntu 24.04):
 | Regressione voce 21: `Explorer` e `Model` con obiettivo che lancia, seriale vs 4 thread | GCC 13.3, Debug | risultati identici; il secondo run parallelo riusa il pool; mutazione dell'ordine dei risultati: 24 check falliti, ripristinato e verde |
 | `test_algorithms` con TSan (voce 22) | GCC 13.3, `-fsanitize=thread`, thread pool | exit 0, 0 warning ThreadSanitizer; rivelatore verificato con un data race volutamente introdotto (1 warning) |
 | NSGA-II nativo, fronte LOTZ (PR #3) | Debug | seed 4 e 5, 1000 generazioni, popolazione 100: 21 di 21. Con 300 generazioni e popolazione 40: 12–18 di 21. Tempo ≈ 12.9 s per 5 seed in Debug |
+| `test_technique_parameters` (feat/technique-parameters), 9/9 suite | GCC 13.3, Debug, C++17 | tutte le suite passano (prima della modifica: 8/8) |
+| Stessa suite | GCC 13.3, Debug, ASan + UBSan | 9/9, nessun report dei sanitizer |
+| Stessa suite | Clang 18.1.3, Debug | 9/9 |
+| Stessa suite | GCC 13.3, Release, C++23, `OPTIPP_WITH_THREADPOOL=ON` | 9/9 (sottomodulo TK4CPP `227ae9f`) |
+| Mutazione: `validateFor()` disattivata in `Algorithm::run()` | GCC 13.3, Debug | `testTechniqueParameters` termina con SIGFPE (exit 136) invece di fallire con check puliti; ripristinato, 9/9 |
 
 Note sulle verifiche:
 - Il NSGA-II nativo richiede circa 1000 generazioni con popolazione 100 per coprire tutto il fronte LOTZ. Non è ancora ottimizzato né confrontato con NSGA-II-cpp a parità di valutazioni.
@@ -84,7 +90,12 @@ Bug letti dal codice, non ancora riprodotti né risolti:
 
 ```
 Problem                          limiti, sensi, vincoli, funzione obiettivo
-Algorithm::run()                 -> Result
+TechniqueParameters              validate() / validateFor(problem)
+  ExplorerParameters             method, size
+  OptimizerParameters            populationSize, generations, operatori (OptimizerOptions = alias)
+  RobustDesignParameters         sigma[], samples
+
+Algorithm::run()                 valida parameters() su Problem, poi execute() -> Result
   Algorithm::evaluateBatch()     serial, oppure TK4CPP::TP::ThreadPool persistente (creato alla prima chiamata parallela) se threads > 1
   Explorer(FullFactorial|LHS)    campionamento DOE su Problem
   Optimizer -> Nsga2             NSGA-II nativo (valori reali)

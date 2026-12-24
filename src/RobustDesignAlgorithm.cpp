@@ -7,22 +7,24 @@
 
 namespace AnalysisGenerator
 {
-	RobustDesignAlgorithm::RobustDesignAlgorithm(std::shared_ptr<Algorithm> base, std::vector<double> sigma, std::size_t samples)
-		: base_(std::move(base)), sigma_(std::move(sigma)), samples_(samples)
+	RobustDesignAlgorithm::RobustDesignAlgorithm(std::shared_ptr<Algorithm> base, RobustDesignParameters params)
+		: options(std::move(params)), base_(std::move(base))
 	{
 		if (!base_)
 			throw std::invalid_argument("RobustDesign: base algorithm is null");
-		if (samples_ < 2)
-			throw std::invalid_argument("RobustDesign: at least 2 perturbations are required");
+		options.validate();
 	}
 
-	Result RobustDesignAlgorithm::run(const Problem& problem)
+	RobustDesignAlgorithm::RobustDesignAlgorithm(std::shared_ptr<Algorithm> base, std::vector<double> sigma, std::size_t samples)
+		: RobustDesignAlgorithm(std::move(base), RobustDesignParameters(std::move(sigma), samples))
 	{
-		if (sigma_.size() != problem.numVariables())
-			throw std::invalid_argument("RobustDesign: sigma must have one entry per variable");
-		for (double s : sigma_)
-			if (!(s >= 0.0))
-				throw std::invalid_argument("RobustDesign: sigma must be non-negative");
+	}
+
+	Result RobustDesignAlgorithm::execute(const Problem& problem)
+	{
+		// The parameters have already been validated against the problem by Algorithm::run().
+		const auto& sigma = options.sigma;
+		const std::size_t samples = options.samples;
 
 		base_->setThreads(threads());
 		Result nominal = base_->run(problem);
@@ -45,13 +47,13 @@ namespace AnalysisGenerator
 		for (std::size_t idx : selected)
 		{
 			// Draw the perturbations around the nominal point.
-			std::vector<std::vector<double>> perturbed(samples_, nominal.x[idx]);
+			std::vector<std::vector<double>> perturbed(samples, nominal.x[idx]);
 			for (auto& x : perturbed)
 				for (std::size_t i = 0; i < x.size(); ++i)
 				{
-					if (sigma_[i] == 0.0)
+					if (sigma[i] == 0.0)
 						continue;
-					x[i] = std::clamp(x[i] + sigma_[i] * noise(gen), bounds[i].first, bounds[i].second);
+					x[i] = std::clamp(x[i] + sigma[i] * noise(gen), bounds[i].first, bounds[i].second);
 				}
 
 			auto evals = evaluateBatch(problem, perturbed);
@@ -63,7 +65,7 @@ namespace AnalysisGenerator
 				for (std::size_t k = 0; k < m; ++k)
 					mean[k] += e.objectives[k];
 			for (auto& v : mean)
-				v /= static_cast<double>(samples_);
+				v /= static_cast<double>(samples);
 			for (const auto& e : evals)
 				for (std::size_t k = 0; k < m; ++k)
 				{
@@ -73,7 +75,7 @@ namespace AnalysisGenerator
 
 			std::vector<double> stdev(m);
 			for (std::size_t k = 0; k < m; ++k)
-				stdev[k] = std::sqrt(var[k] / static_cast<double>(samples_ - 1));
+				stdev[k] = std::sqrt(var[k] / static_cast<double>(samples - 1));
 
 			result.x.push_back(nominal.x[idx]);
 			result.f.push_back(mean);

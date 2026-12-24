@@ -7,6 +7,7 @@ Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di d
 - PR #2 → `master` (`1b3695f`): build ripristinata, esecuzione parallela opzionale (TK4CPP::Thread).
 - PR #3 → `master` (`a7796a7`): classe base `Algorithm`, `Explorer`, `Nsga2`, `RobustDesignAlgorithm`, sottomoduli in `3rdParty/`, fix del Latin Hypercube e del Full Factorial.
 - `feat/model-algorithm-adapter` → `master`: `Model::run(Algorithm&)`, adattatore `Model` → `Problem`, OptiLib rimosso dai riferimenti.
+- `feat/technique-parameters` → `master`: gerarchia dei parametri delle tecniche (`TechniqueParameters` e derivate), validazione prima dell'esecuzione in `Algorithm::run()`.
 
 ## Fase 0 — Libreria Opti_plus_plus
 
@@ -74,6 +75,7 @@ Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di d
 44. ✅ Gerarchia dei bound (`include/Bounds.h`): `Bound` astratta con `isSatisfied()` e `violation()`, derivate `FreeBound`, `UpperBounded`, `LowerBounded`, `DoubleBounded`, `ValuesList`. Applicata a `Problem` (bound delle variabili come `DoubleBounded`, vincoli `g(x) <= 0` come `UpperBounded(0)`), `AnalysisConstraint` (bound costruito dal tipo) e `AnalysisParameter` (bound ricostruito alla creazione e alla copia). Verificato: 8/8 test con GCC 13 Debug e Clang 18 Debug; `test_bounds` con ASan/UBSan puliti. Cambi: un vincolo NaN ha violazione `+inf` (prima 0); lista vuota e limiti NaN rifiutati con `std::invalid_argument`.
 45. ⬜ Test dei setter di `AnalysisParameter` (`setBounds`, `setValues`, `appendValues`): oggi sono privati e nessun percorso pubblico li chiama, quindi il ricalcolo del bound dopo una mutazione non è coperto dai test.
 46. ✅ Pool persistente in `Algorithm::evaluateBatch` (voce della Fase 2, ramo `feat/persistent-thread-pool`): il `ThreadPool` viene creato alla prima chiamata parallela e riusato, invece di essere creato e fermato a ogni batch (`Nsga2` lo chiama a ogni generazione). I task sono attesi prima del ritorno anche sul percorso di errore. Verificato: `test_algorithms` verde in seriale, thread pool e TSan. Il guadagno di prestazioni non è misurato.
+47. ✅ Gerarchia dei parametri delle tecniche (`feat/technique-parameters`): base `TechniqueParameters` con `validate()` (senza problema) e `validateFor(problem)` (con problema); derivate `ExplorerParameters` (metodo, dimensione), `OptimizerParameters` (`OptimizerOptions` resta come alias), `RobustDesignParameters` (sigma, campioni). `Algorithm::run()` non è più virtuale: valida i parametri e poi chiama `execute()`, quindi nessuna classe derivata può saltare la validazione. Verificato: `test_technique_parameters` 9/9 con GCC 13.3 Debug, ASan + UBSan, Clang 18 Debug e thread pool (GCC 13.3 Release, C++23). Mutazione (validazione disattivata): il test termina con SIGFPE (exit 136) invece di fallire in modo pulito. Cambi: probabilità NaN, `etaCrossover`/`etaMutation` NaN o negativi e `sigma` non finito ora rifiutati; `OptimizerParameters` non è più un aggregato.
 
 ## Note aperte
 
