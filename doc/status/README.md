@@ -76,7 +76,7 @@ Note sulle verifiche:
 - Il NSGA-II nativo richiede circa 1000 generazioni con popolazione 100 per coprire tutto il fronte LOTZ. Non è ancora ottimizzato né confrontato con NSGA-II-cpp a parità di valutazioni.
 - L'oracolo richiede GCC ≥ 14 o Clang ≥ 18 con libc++, perché NSGA-II-cpp usa `<print>`. Con GCC 13 l'oracolo non si compila e va escluso da CMake (`OPTIPP_ORACLE_TESTS=OFF`, default).
 - Non verificato: Clang con thread pool (la CI esegue Clang 18 solo in seriale), Windows/MSVC, build shared, `find_package` da install di terzi, robust design con valutazioni fallite (un NaN può propagarsi alla media).
-- Pool di processi: verificato solo su Linux con GCC 13.3. Il backend Windows di `TK4CPP::Process` (Job Object) non è testato. Nessun sanitizer eseguito sul pool.
+- Pool di processi: non compila con Clang 18 + libstdc++ 13, perché `TK4CPP::Process` richiede `std::expected` e quella libreria standard non lo fornisce. Clang può quindi solo compilare la configurazione seriale (quella della CI). Verificato solo su Linux con GCC 13.3. Il backend Windows di `TK4CPP::Process` (Job Object) non è testato. Nessun sanitizer eseguito sul pool.
 - Il test del pool usa timeout reali (circa 9 s di durata): su macchine molto cariche il timeout di 1 s potrebbe scattare su job sani.
 
 Bug confermati con AddressSanitizer sul codice originale (scratch, fuori dal repo) e ora risolti:

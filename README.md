@@ -11,6 +11,6 @@ Currently only source code is released. To create project to be compiled it is p
 Project creation and compilation was tested on MSWindows only with Visual Studio 2017 and MingW64 8.1.0 Maybe that compilation 
 can work on other operative sistems and with other compilers. However it is required a C++ compiler which supports at least C++23 standard (the library is built as C++23)
 
-Build options: `OPTIPP_WITH_THREADPOOL`, `OPTIPP_WITH_PROCESSPOOL`, `OPTIPP_ORACLE_TESTS` (all default OFF). The process pool was verified only on Linux with GCC 13.3.
+Build options: `OPTIPP_WITH_THREADPOOL`, `OPTIPP_WITH_PROCESSPOOL`, `OPTIPP_ORACLE_TESTS` (all default OFF). The process pool was verified only on Linux with GCC 13.3; it does not build with Clang 18 + libstdc++ 13 (no `std::expected`).
 
 Third-party references live in `3rdParty/` as git submodules. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` afterwards. `3rdParty/NSGA-II-cpp` is used only as a test oracle (`-DOPTIPP_ORACLE_TESTS=ON`, needs GCC 14+ or Clang 18+ with libc++).
