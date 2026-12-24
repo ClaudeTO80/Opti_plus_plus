@@ -22,7 +22,7 @@ namespace AnalysisGenerator
 		double crossoverProbability = 0.9;        ///< Probability that a pair of parents is recombined, in [0, 1].
 		double etaCrossover = 15.0;               ///< Distribution index of simulated binary crossover, non-negative.
 		double mutationProbability = -1.0;        ///< Per-variable mutation probability in [0, 1]; negative means 1/numVariables.
-		double etaMutation = 20.0;                ///< Distribution index of polynomial mutation, non-negative.
+		double etaMutation = 5.0;  ///< Distribution index of polynomial mutation, non-negative. Default 5 (was 20), see doc/status/TODO.md, voce 39.
 
 		void validate() const override
 		{
