@@ -1,6 +1,6 @@
 # Opti++ — TODO
 
-Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di default: branch dedicato, PR, merge su `master` se la verifica passa.
+Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di default: branch dedicato, PR, merge su `master` se la verifica passa.
 
 ## Stato dei merge
 
@@ -19,7 +19,7 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 7. ✅ Robust design (`RobustDesignGenerator`, vecchia API). `Model::run()` aggiunge `mean_`/`stdvar_` una sola volta (test `robust_objectives`, verificato anche con mutante che fallisce); `objs.size()/3` sostituito dal numero di obiettivi base; API `variance` rinominata `stdDeviation`, perché il valore è usato come deviazione standard (test `test_FullFactorial_RD`). Per `PERCENTAGE_` la deviazione standard è `valore * x / 100`.
 8. ✅ `Model::run()` lancia errore se `setObjf` non è impostata (PR #2).
 9. ✅ Test di regressione per gli indici del Full Factorial (`full_factorial_indices`): tabella confrontata con un oracolo nell'ordine standard (primo fattore più veloce). Verificato: 18 righe, 2 × 3 × 3 livelli.
-10. ⬜ CI GitHub Actions: workflow `.github/workflows/ci.yml` creato (GCC 13 seriale e thread pool, Clang 18, GCC 14 con oracolo). Verificato in locale: GCC 13 thread pool, Clang 18 seriale. Da verificare: GCC 14 con oracolo (non disponibile in locale) e l'esecuzione su GitHub.
+10. ✅ CI GitHub Actions: workflow `.github/workflows/ci.yml` (GCC 13 seriale e thread pool, Clang 18 seriale, GCC 14 con oracolo). Verificato su GitHub sul commit `2a649ba` della PR #8: 4 job verdi (`gcc-14 oracle`, `clang-18 serial Debug`, `gcc-13 thread pool Release`, `gcc-13 serial Debug`). Già verificato in locale: GCC 13 thread pool, Clang 18 seriale.
 11. ✅ Codice morto rimosso (`FileDoeGenerator.h/.cpp`, `LatinHypercubeOptions`) e refusi corretti (`Optipp_MissingOptionException`, `isSatisfied`, `setSampleFeasible`). Verificato: build e 7/7 test.
 12. ✅ Test dedicato per i flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO` (`dump_flags`): righe contate contro un oracolo nel test.
 13. ✅ `include/version.h` escluso da git (`.gitignore`) e rimosso dall'indice. CMake continua a generarlo a ogni configurazione.
