@@ -84,6 +84,21 @@ Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di d
 49. ⬜ Persistenza XML con `TK4CPP::XML`. Il formato XML di `TK4CPP::DB` richiede `TK4CPP_XML_BACKEND=LIBXML2`; con TINYXML2 il formato è escluso. Il backend va scelto prima di implementare, e il criterio di round trip è lo stesso della voce 48.
 50. ⬜ Persistenza su database con `TK4CPP::DB` (backend SOCI, SQLite3 di sistema): schema per parametri, campioni e risultati, con sessioni di ottimizzazione interrogabili e riprendibili. Da decidere: un database SQLite per default, con altri motori come opzione successiva.
 
+## Fase 8 — Algoritmi VAIS, AMGA, ACO (feat/vais-amga-aco)
+
+Fonti: archivio VAIS-0.5.0 (AMGA, ACO, operatori VAIS) e Freschi, Repetto, "Multiobjective Optimization by a Modified Artificial Immune System Algorithm" (VAIS, sezione 3.2). Il codice dell'archivio usa tipi propri (`vais::Problem`, `Individual`, `Archive`); qui è riallineato a `Problem`, `Algorithm`, `Pareto`, `Bounds`, `TechniqueParameters` e `BatchExecutor`.
+
+95. ✅ `Pareto::amgaCrowdingDistance` (metrica di affollamento di AMGA, `sum(l_i * r_i)`). Verificato: `testAmga` (linea equispaziata: 0.125; punti duplicati a zero).
+96. ✅ AMGA (`Amga`, `AmgaParameters`, `src/Amga.cpp`): Latin hypercube, archivio con potatura per vicinanza, torneo senza rimpiazzo, SBX e mutazione polinomiale con indice casuale. Verificato contro VAIS 0.5.0 con lo stesso seme: fronte identico bit per bit, senza e con vincolo (script di confronto fuori dal repository); test di regressione con valori di riferimento VAIS in `testAmga`. Deviazioni: unità fisiche invece di coordinate normalizzate; un punto che lancia eccezione o ha obiettivo NaN è un punto fallito (regola del repository), non un errore; un obiettivo non finito rende il punto non fattibile.
+97. ✅ ACO (`AntColony`, `ConstructiveProblem`): Ant System e Ant Colony System. Verificato contro VAIS 0.5.0 con lo stesso seme, in entrambe le varianti: stessa storia del costo migliore e stesso numero di valutazioni. Deviazioni: costo che lancia eccezione o non positivo → soluzione fallita (non più eccezione); `rho` rinominato `persistence` (la VAIS lo applicava come persistenza).
+98. ✅ Operatori VAIS (`VaisOperators`): SiSA, fitness normalizzata, ampiezza di mutazione `beta * exp(-f*)`, spostamento gaussiano, selezione clonale. Verificato in `testVais`.
+99. ✅ Ciclo VAIS (`Vais`, `VaisParameters`), implementato dal paper (passi 1–9 della sezione 3.2). Il ciclo non esiste nell'archivio, dove `vais::Optimizer::optimize()` lancia `logic_error`. Verificato: budget rispettato, fronte non dominato, vincoli, determinismo. Non verificato: riproduzione degli esperimenti del paper (Tanaka, Viennet, Zitzler).
+   - Scelte dove il paper è ambiguo: la soppressione tiene la cella con fitness più bassa (la stessa convenzione della selezione clonale); la riparazione per bisezione si ferma alla migliore ampiezza fattibile trovata; se la memoria supera la popolazione, si tengono le celle a fitness più bassa; i cloni fuori dai limiti di variabile non vengono valutati.
+   - Il paper è incoerente su Eq. (8) (formula della somma di forze) e sul testo (fitness = numero di dominanti per i punti dominati): si segue il testo, come fa l'archivio.
+   - Prestazioni (ZDT-like, n=3, budget di valutazioni, seme 1, misurate fuori dal repository): GD 0.59 con 3k valutazioni, 0.004 con 30k, 0.001 con 100k. AMGA: GD 0.001 con 3k. VAIS richiede budget molto più grandi.
+100. ✅ Verifica: 13/13 test in GCC 13 Debug, Clang 18 Debug (nuovi test), ASan+UBSan (nuovi test), GCC 13 Release con thread pool (incluso il confronto seriale-parallelo di AMGA).
+101. ⬜ Non verificato: Model::run(Algorithm&) con `Amga` e `Vais`, esecuzione parallela di VAIS (usa lo stesso `evaluateBatch` di AMGA, verificato), Windows/MSVC, esperimenti del paper.
+
 ## Note aperte
 
 - Il repo `Opti_plus_plus` si chiama anche `opti_plus_plus` nei link: il remoto risponde con un redirect. Usare `ClaudeTO80/Opti_plus_plus`.

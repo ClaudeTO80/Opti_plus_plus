@@ -42,5 +42,17 @@ namespace AnalysisGenerator
 		std::vector<double> crowdingDistance(
 			const std::vector<std::vector<double>>& f,
 			const std::vector<std::size_t>& front);
+
+		/**
+		 * @brief Crowding metric of AMGA (Tiwari, Koch, Fadel and Deb, GECCO 2008).
+		 * @details Like crowdingDistance(), but each interior point of a front adds the product
+		 *          l_k * r_k of its normalised gaps to the neighbours in each objective, instead of
+		 *          their sum. Boundary points get infinity. Among points with identical objective
+		 *          vectors the first one keeps its value and the later copies get zero.
+		 * @return One value per element of @p front, in the same order.
+		 */
+		std::vector<double> amgaCrowdingDistance(
+			const std::vector<std::vector<double>>& f,
+			const std::vector<std::size_t>& front);
 	}
 }
