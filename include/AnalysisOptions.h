@@ -18,18 +18,18 @@ namespace AnalysisGenerator
 		void value(std::string value);
 		template<
 			typename T, //real type
-			typename = typename std::enable_if_t<std::is_arithmetic_v<T> || std::is_literal_type_v<T>> >
+			typename = typename std::enable_if_t<std::is_arithmetic_v<T>> >
 		void value(T value) { value_ = Utils::Stringify(value); }
 		template<
 			typename T, //real type
-			typename = typename std::enable_if_t<std::is_arithmetic_v<T> || std::is_literal_type_v<T>> >
+			typename = typename std::enable_if_t<std::is_arithmetic_v<T>> >
 		void value(std::vector<T> value) { value_ = Utils::Stringify(value); }
 		std::string asString();
 		
 
 		template<
 			typename T,
-			typename = typename std::enable_if_t<std::is_literal_type_v<T> || std::is_arithmetic_v<T>>>
+			typename = typename std::enable_if_t<std::is_arithmetic_v<T>>>
 		T value() 
 		{ 
 			std::stringstream ss(value_);

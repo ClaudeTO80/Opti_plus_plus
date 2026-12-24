@@ -10,7 +10,7 @@ namespace AnalysisGenerator::Utils
 {
 	template<
 		typename T,
-		typename = typename std::enable_if_t<std::is_arithmetic<T>::value || std::is_literal_type<T>::value>>
+		typename = typename std::enable_if_t<std::is_arithmetic<T>::value>>
 	std::string Stringify(const std::vector<T>& value)
 	{
 		std::string out("");

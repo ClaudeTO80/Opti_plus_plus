@@ -39,7 +39,7 @@ Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di d
 20. ✅ Eccezioni e NaN della funzione obiettivo: il campione è marcato fallito (PR #2 per `Model`, PR #3 per `Algorithm`). Verificato con test in `test_algorithms`.
 21. ✅ Test di regressione `Model` (seriale e parallelo) con un'eccezione reale (`testFailedEvaluationSerialVsParallel`, `testModelFailedEvaluationSerialVsParallel`). Verificato: `Explorer` e `Model` con funzione obiettivo che lancia danno gli stessi risultati seriale e con 4 thread; invertendo l'ordine dei risultati paralleli falliscono 24 check.
 22. ✅ TSan sul percorso parallelo (libreria ricompilata con `-fsanitize=thread`, thread pool attivo). Verificato: `test_algorithms` exit 0 con 0 warning ThreadSanitizer; controllo del rivelatore con un data race volutamente introdotto: 1 warning. Limite: eseguito solo `test_algorithms`.
-23. ⬜ Migrazione a C++23 dell'intera libreria (oggi C++17, C++23 solo con l'opzione thread pool).
+23. ✅ Migrazione a C++23 dell'intera libreria: `CMakeLists.txt` imposta `-std=gnu++23` sempre; rimossi `std::is_literal_type` (deprecato) sostituito da `is_arithmetic` nei tipi accettati da `AnalysisOptions`/`Stringify`; aggiunto `override` a `LatinHypercube::setOptions`. Verificato: build senza warning con GCC 13.3 Debug e Clang 18 Debug, GCC 13.3 Release con thread pool (1 warning GCC interno a `shared_ptr`), 9/9 test in tutte e tre. Non verificato: GCC 14 e oracolo NSGA-II-cpp (non installato qui).
 
 ## Fase 3 — Esecuzione distribuita senza rete
 
