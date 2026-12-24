@@ -36,8 +36,8 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 
 19. ✅ `OPTIPP_WITH_THREADPOOL` e `Model::setThreads()` (PR #2). Verificato: output identico per 1, 2, 4, 8 thread; 0.166 s → 0.09 s su 2 core.
 20. ✅ Eccezioni e NaN della funzione obiettivo: il campione è marcato fallito (PR #2 per `Model`, PR #3 per `Algorithm`). Verificato con test in `test_algorithms`.
-21. ⬜ Test di regressione `Model` (seriale e parallelo) con un'eccezione reale.
-22. ⬜ TSan sul percorso parallelo (libreria ricompilata con `-fsanitize=thread`).
+21. ✅ Test di regressione `Model` (seriale e parallelo) con un'eccezione reale (`testFailedEvaluationSerialVsParallel`, `testModelFailedEvaluationSerialVsParallel`). Verificato: `Explorer` e `Model` con funzione obiettivo che lancia danno gli stessi risultati seriale e con 4 thread; invertendo l'ordine dei risultati paralleli falliscono 24 check.
+22. ✅ TSan sul percorso parallelo (libreria ricompilata con `-fsanitize=thread`, thread pool attivo). Verificato: `test_algorithms` exit 0 con 0 warning ThreadSanitizer; controllo del rivelatore con un data race volutamente introdotto: 1 warning. Limite: eseguito solo `test_algorithms`.
 23. ⬜ Migrazione a C++23 dell'intera libreria (oggi C++17, C++23 solo con l'opzione thread pool).
 
 ## Fase 3 — Esecuzione distribuita senza rete
@@ -73,6 +73,7 @@ Aggiornato al 2026-12-23. Voci chiuse con ✅ e criterio verificato. Flusso di d
 43. ✅ Adattatore `AnalysisParametersBlock` → `Problem`: `Model::run(Algorithm&)`. Verificato: `testModelAdapter` in `test_algorithms` confronta il risultato con un `Problem` scritto a mano (x, f, violazione, pareto identici), seriale e con 4 thread; ASan/UBSan puliti. Limiti: parametri a valori fissi, array e obiettivi `TARGET_` rifiutati.
 44. ✅ Gerarchia dei bound (`include/Bounds.h`): `Bound` astratta con `isSatisfied()` e `violation()`, derivate `FreeBound`, `UpperBounded`, `LowerBounded`, `DoubleBounded`, `ValuesList`. Applicata a `Problem` (bound delle variabili come `DoubleBounded`, vincoli `g(x) <= 0` come `UpperBounded(0)`), `AnalysisConstraint` (bound costruito dal tipo) e `AnalysisParameter` (bound ricostruito alla creazione e alla copia). Verificato: 8/8 test con GCC 13 Debug e Clang 18 Debug; `test_bounds` con ASan/UBSan puliti. Cambi: un vincolo NaN ha violazione `+inf` (prima 0); lista vuota e limiti NaN rifiutati con `std::invalid_argument`.
 45. ⬜ Test dei setter di `AnalysisParameter` (`setBounds`, `setValues`, `appendValues`): oggi sono privati e nessun percorso pubblico li chiama, quindi il ricalcolo del bound dopo una mutazione non è coperto dai test.
+46. ✅ Pool persistente in `Algorithm::evaluateBatch` (voce della Fase 2, ramo `feat/persistent-thread-pool`): il `ThreadPool` viene creato alla prima chiamata parallela e riusato, invece di essere creato e fermato a ogni batch (`Nsga2` lo chiama a ogni generazione). I task sono attesi prima del ritorno anche sul percorso di errore. Verificato: `test_algorithms` verde in seriale, thread pool e TSan. Il guadagno di prestazioni non è misurato.
 
 ## Note aperte
 

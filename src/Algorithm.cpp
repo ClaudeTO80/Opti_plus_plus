@@ -52,25 +52,35 @@ namespace AnalysisGenerator
 #ifdef OPTIPP_WITH_THREADPOOL
 		if (threads_ > 1 && xs.size() > 1)
 		{
-			TK4CPP::TP::ThreadPoolConfig cfg;
-			cfg.minThreads = threads_;
-			cfg.maxThreads = threads_;
-			TK4CPP::TP::ThreadPool pool(cfg);
-			pool.start();
+			// The pool outlives this call, while the tasks refer to evalOne and xs, which do not.
+			// So every submitted task is waited for before returning, also on the error path.
+			if (!pool_ || poolThreads_ != threads_)
+			{
+				TK4CPP::TP::ThreadPoolConfig cfg;
+				cfg.minThreads = threads_;
+				cfg.maxThreads = threads_;
+				pool_ = std::make_shared<TK4CPP::TP::ThreadPool>(cfg);
+				pool_->start();
+				poolThreads_ = threads_;
+			}
 
 			std::vector<std::future<Evaluation>> futures;
 			futures.reserve(xs.size());
-			for (std::size_t i = 0; i < xs.size(); ++i)
+			bool refused = false;
+			for (std::size_t i = 0; i < xs.size() && !refused; ++i)
 			{
-				auto fut = pool.submitWithFuture([&evalOne, i]() { return evalOne(i); });
-				if (!fut)
-					throw std::runtime_error("Algorithm::evaluateBatch: thread pool refused a task");
-				futures.push_back(std::move(*fut));
+				auto fut = pool_->submitWithFuture([&evalOne, i]() { return evalOne(i); });
+				if (fut)
+					futures.push_back(std::move(*fut));
+				else
+					refused = true;
 			}
-			for (std::size_t i = 0; i < xs.size(); ++i)
+			for (auto& fut : futures)
+				fut.wait();
+			if (refused)
+				throw std::runtime_error("Algorithm::evaluateBatch: thread pool refused a task");
+			for (std::size_t i = 0; i < futures.size(); ++i)
 				out[i] = futures[i].get();
-
-			pool.shutdown();
 			return out;
 		}
 #endif
