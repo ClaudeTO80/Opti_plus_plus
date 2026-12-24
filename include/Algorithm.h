@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <vector>
+#include "BatchExecutor.h"
 #include "Problem.h"
 #include "TechniqueParameters.h"
 
@@ -67,6 +68,14 @@ namespace AnalysisGenerator
 		void setThreads(std::size_t threads) { threads_ = threads ? threads : 1; }
 		std::size_t threads() const { return threads_; }
 
+		/**
+		 * @brief Installs the strategy that evaluates the batches (e.g. worker processes).
+		 * @details When set, evaluateBatch() delegates to it and threads() is not used. Pass nullptr to
+		 *          return to the in-process evaluation. The executor is shared, not owned exclusively.
+		 */
+		void setExecutor(std::shared_ptr<BatchExecutor> executor) { executor_ = std::move(executor); }
+		const std::shared_ptr<BatchExecutor>& executor() const { return executor_; }
+
 	protected:
 		/// Runs the algorithm. Called by run() only after the parameters have been validated.
 		virtual Result execute(const Problem& problem) = 0;
@@ -90,6 +99,7 @@ namespace AnalysisGenerator
 	private:
 		std::uint32_t seed_{ 1 };
 		std::size_t threads_{ 1 };
+		std::shared_ptr<BatchExecutor> executor_;
 #ifdef OPTIPP_WITH_THREADPOOL
 		/// Pool reused across evaluateBatch() calls; shared so that copies of the algorithm stay valid.
 		mutable std::shared_ptr<TK4CPP::TP::ThreadPool> pool_;

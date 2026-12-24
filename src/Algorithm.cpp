@@ -12,39 +12,30 @@
 
 namespace AnalysisGenerator
 {
-	namespace
-	{
-		/// Worst possible evaluation for a failed point, in the user's sense of each objective.
-		Evaluation failedEvaluation(const Problem& problem)
-		{
-			Evaluation e;
-			e.objectives.reserve(problem.numObjectives());
-			for (Sense s : problem.senses())
-				e.objectives.push_back(s == Sense::Minimize ? std::numeric_limits<double>::infinity()
-				                                            : -std::numeric_limits<double>::infinity());
-			e.constraints.assign(problem.numConstraints(), 1.0);
-			e.failed = true;
-			return e;
-		}
-	}
-
 	std::vector<Evaluation> Algorithm::evaluateBatch(const Problem& problem,
 	                                                 const std::vector<std::vector<double>>& xs) const
 	{
+		if (executor_)
+		{
+			// Points are evaluated by the executor (e.g. worker processes). Its results are normalised
+			// with the same rule as the in-process path: a failed or NaN point is the worst evaluation.
+			std::vector<Evaluation> out = executor_->evaluate(problem, xs);
+			if (out.size() != xs.size())
+				throw std::runtime_error("Algorithm::evaluateBatch: executor returned a wrong number of evaluations");
+			for (Evaluation& e : out)
+			{
+				bool bad = e.failed;
+				for (double v : e.objectives)
+					bad = bad || std::isnan(v);
+				if (bad)
+					e = failedEvaluation(problem);
+			}
+			return out;
+		}
+
 		auto evalOne = [&problem, &xs](std::size_t i) -> Evaluation
 		{
-			try
-			{
-				Evaluation e = problem.evaluate(xs[i]);
-				for (double& v : e.objectives)
-					if (std::isnan(v))
-						return failedEvaluation(problem);
-				return e;
-			}
-			catch (const std::exception&)
-			{
-				return failedEvaluation(problem);
-			}
+			return evaluateOrFail(problem, xs[i]);
 		};
 
 		std::vector<Evaluation> out(xs.size());

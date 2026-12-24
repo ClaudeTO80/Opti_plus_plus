@@ -9,6 +9,7 @@ project(Opti++ VERSION 0.1.0.0)
 # The whole library is built as C++23 (required by TK4CPP::Thread and std::expected).
 set(OPTIPP_CXX_STD 23)
 option(OPTIPP_WITH_THREADPOOL "Evaluate samples in parallel with TK4CPP::Thread" OFF)
+option(OPTIPP_WITH_PROCESSPOOL "Evaluate samples in worker processes with TK4CPP::Process (ProcessPoolExecutor)" OFF)
 
 include(CTest)
 
@@ -25,14 +26,15 @@ file(WRITE include/version.h
 #add_test(toDoTest toDo)
 
 # Third-party code lives under 3rdParty/ (git submodules).
-# Only the Thread module of TK4CPP is built, and only when the thread pool is requested.
-if (OPTIPP_WITH_THREADPOOL)
+# Only the modules that are needed are built: Thread for the thread pool, Process for the process pool.
+if (OPTIPP_WITH_THREADPOOL OR OPTIPP_WITH_PROCESSPOOL)
 	set(TK4CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 	set(TK4CPP_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-	foreach(mod UTILITY XML ZIP LOGGING PROCESS JSON CSV JWT CRYPTO ENCODE DB SCHEDULER)
+	foreach(mod UTILITY XML ZIP LOGGING JSON CSV JWT CRYPTO ENCODE DB SCHEDULER)
 		set(TK4CPP_BUILD_${mod} OFF CACHE BOOL "" FORCE)
 	endforeach()
-	set(TK4CPP_BUILD_THREAD ON CACHE BOOL "" FORCE)
+	set(TK4CPP_BUILD_THREAD ${OPTIPP_WITH_THREADPOOL} CACHE BOOL "" FORCE)
+	set(TK4CPP_BUILD_PROCESS ${OPTIPP_WITH_PROCESSPOOL} CACHE BOOL "" FORCE)
 	add_subdirectory(3rdParty/TK4CPP)
 endif()
 
@@ -61,6 +63,11 @@ file(GLOB AnalysisLib_src "src/*.cpp")
 if (OPTIPP_WITH_THREADPOOL)
 	target_link_libraries(OptiLib PUBLIC TK4CPP::Thread)
 	target_compile_definitions(OptiLib PUBLIC OPTIPP_WITH_THREADPOOL)
+endif()
+
+if (OPTIPP_WITH_PROCESSPOOL)
+	target_link_libraries(OptiLib PUBLIC TK4CPP::Process)
+	target_compile_definitions(OptiLib PUBLIC OPTIPP_WITH_PROCESSPOOL)
 endif()
 	
 	set_target_properties( OptiLib 
@@ -134,6 +141,16 @@ if(BUILD_TESTING)
 	add_executable(testTechniqueParameters test/test_technique_parameters.cpp)
 	target_link_libraries(testTechniqueParameters OptiLib)
 	add_test(NAME technique_parameters COMMAND testTechniqueParameters)
+
+	add_executable(testDistributedWire test/test_distributed_wire.cpp)
+	target_link_libraries(testDistributedWire OptiLib)
+	add_test(NAME distributed_wire COMMAND testDistributedWire)
+
+	if (OPTIPP_WITH_PROCESSPOOL)
+		add_executable(testProcessPool test/test_process_pool.cpp)
+		target_link_libraries(testProcessPool OptiLib)
+		add_test(NAME process_pool COMMAND testProcessPool)
+	endif()
 
 	if (OPTIPP_ORACLE_TESTS)
 		set(NSGA2_DIR "${CMAKE_SOURCE_DIR}/3rdParty/NSGA-II-cpp/cpp")

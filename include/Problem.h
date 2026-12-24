@@ -75,4 +75,17 @@ namespace AnalysisGenerator
 	 */
 	double totalViolation(const std::vector<double>& constraints);
 	double violationOf(const Evaluation& e);
+
+	/**
+	 * @brief Worst possible evaluation of a point that could not be evaluated.
+	 * @details Objectives are +infinity when minimised and -infinity when maximised, constraints are 1
+	 *          (violated) and failed is set. Used by every batch executor for the same purpose.
+	 */
+	Evaluation failedEvaluation(const Problem& problem);
+
+	/**
+	 * @brief Evaluates @p x, turning any exception or NaN objective into failedEvaluation().
+	 * @details Points with the wrong dimension are also reported as failed, not thrown.
+	 */
+	Evaluation evaluateOrFail(const Problem& problem, const std::vector<double>& x);
 }

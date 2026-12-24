@@ -54,6 +54,34 @@ namespace AnalysisGenerator
 		return e;
 	}
 
+	Evaluation failedEvaluation(const Problem& problem)
+	{
+		Evaluation e;
+		e.objectives.reserve(problem.numObjectives());
+		for (Sense s : problem.senses())
+			e.objectives.push_back(s == Sense::Minimize ? std::numeric_limits<double>::infinity()
+			                                            : -std::numeric_limits<double>::infinity());
+		e.constraints.assign(problem.numConstraints(), 1.0);
+		e.failed = true;
+		return e;
+	}
+
+	Evaluation evaluateOrFail(const Problem& problem, const std::vector<double>& x)
+	{
+		try
+		{
+			Evaluation e = problem.evaluate(x);
+			for (double v : e.objectives)
+				if (std::isnan(v))
+					return failedEvaluation(problem);
+			return e;
+		}
+		catch (const std::exception&)
+		{
+			return failedEvaluation(problem);
+		}
+	}
+
 	double violationOf(const Evaluation& e)
 	{
 		if (e.failed)

@@ -1,12 +1,12 @@
 # Opti++ — README di progetto
 
-Aggiornato al 2026-12-24, dopo il merge di `feat/technique-parameters` (gerarchia dei parametri delle tecniche; in precedenza `feat/model-algorithm-adapter`). Descrive cosa esiste, cosa è stato verificato e cosa no.
+Aggiornato al 2026-12-24, dopo il merge di `feat/phase3-process-pool` (esecuzione distribuita senza rete: formato di scambio, worker, pool di processi; in precedenza `feat/technique-parameters`). Descrive cosa esiste, cosa è stato verificato e cosa no.
 
 ## Obiettivo intermedio
 
 Una libreria C++ di semplice uso per eseguire algoritmi di ottimizzazione:
 - **in locale**, con parallelismo su thread (fatto, vedi sotto);
-- **in modo distribuito**, su più processi e poi macchine (da fare).
+- **in modo distribuito**, su più processi (fatto, vedi sotto) e poi macchine (da fare).
 
 Repository di riferimento:
 - `ClaudeTO80/Opti_plus_plus` (questo repo);
@@ -27,6 +27,11 @@ Componenti esistenti:
 - **Parametri delle tecniche** (`feat/technique-parameters`): base `TechniqueParameters` con `validate()` e `validateFor(problem)`; ogni algoritmo espone i propri parametri come `options` e come `parameters()` (riferimento alla base). Errori con `std::invalid_argument` che nominano il parametro.
 - **Problema**: `Problem` (limiti, versi di ottimizzazione `Sense`, numero di vincoli, funzione obiettivo). `Evaluation` con flag `failed`: un'eccezione o un NaN nella funzione obiettivo rende il campione fallito, con violazione `+inf`.
 - **Pareto** (`AnalysisGenerator::Pareto`): `dominates`, `constrainedDominates`, `nonDominatedSort`, `crowdingDistance`.
+- **Esecuzione distribuita senza rete** (`feat/phase3-process-pool`, voci 24–26 del TODO):
+  - `BatchExecutor` (interfaccia) e `Algorithm::setExecutor()`: quando è impostato, `evaluateBatch()` delega a lui e ignora `setThreads`. Un punto fallito viene normalizzato con la stessa regola del percorso in-process (`failedEvaluation`, `evaluateOrFail`, in `Problem.h`).
+  - `Wire` (`DistributedExecution.h`): formato di scambio JSON con schema fisso. Job: `format` `optipp-job`, `bounds`, `senses`, numero di vincoli, `samples`. Risultati: `format` `optipp-results`, `count`, `results` con `failed`, `objectives`, `constraints`. I double sono scritti con 17 cifre significative (round-trip esatto); `inf`, `-inf`, `nan` sono stringhe. Il job contiene la descrizione del problema e il decoder rifiuta un worker con un problema diverso (dimensioni, bounds, sensi).
+  - `runWorkerIfRequested(argc, argv, problem)`: il programma worker la chiama all'inizio di `main`. Invocazione: `<worker> --optipp-worker <job.json> <results.json>`. Ritorna -1 se non è una chiamata da worker.
+  - `ProcessPoolExecutor` (`ProcessPoolExecutor.h`, solo con `OPTIPP_WITH_PROCESSPOOL`): scrive i job in una cartella temporanea e lancia i worker con `TK4CPP::Process`, al massimo `workers` alla volta. Un job che esce con codice diverso da 0, va in timeout o produce un risultato illeggibile viene spezzato a metà finché non si isola il punto. Un punto che fallisce `maxRetries` volte diventa una valutazione fallita. `stats()` conta job avviati, job falliti, punti persi (solo crash e timeout: un punto che lancia eccezione è riportato dal worker come fallito).
 
 Modifiche pubblicate su `master`:
 - **PR #2** (merge `1b3695f`): build ripristinata; metodi dichiarati e mai definiti implementati; flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO` corretti (erano invertiti); test portabili; esecuzione parallela opzionale con `OPTIPP_WITH_THREADPOOL` (default OFF, richiede C++23) e `Model::setThreads(n)`; `Model::run()` lancia errore se `setObjf` non è stata chiamata.
@@ -57,11 +62,22 @@ Verifiche eseguite (sandbox, Ubuntu 24.04):
 | Stessa suite | Clang 18.1.3, Debug | 9/9 |
 | Stessa suite | GCC 13.3, Release, C++23, `OPTIPP_WITH_THREADPOOL=ON` | 9/9 (sottomodulo TK4CPP `227ae9f`) |
 | Mutazione: `validateFor()` disattivata in `Algorithm::run()` | GCC 13.3, Debug | `testTechniqueParameters` termina con SIGFPE (exit 136) invece di fallire con check puliti; ripristinato, 9/9 |
+| `test_distributed_wire` (feat/phase3-process-pool): round-trip di job e risultati, inf/NaN/-0.0 | GCC 13.3, Debug | tutti i controlli passati; ctest 10/10 con l'opzione del pool spenta |
+| `test_process_pool`: 300 punti, pool (3 worker, chunk 17) contro seriale | GCC 13.3, Debug, `OPTIPP_WITH_PROCESSPOOL=ON` | identici bit per bit; 0 job falliti |
+| `test_process_pool`: NSGA-II 4 generazioni, popolazione 16, pool contro seriale | GCC 13.3, Debug | fronte e popolazione identici bit per bit |
+| `test_process_pool`: guasti (abort, eccezione, hang oltre timeout 1 s) su 300 punti | GCC 13.3, Debug | ogni punto difettoso è fallito; nessun punto sano alterato; punti persi = crash + hang |
+| `test_process_pool`: worker inesistente | GCC 13.3, Debug | `ProcessPoolExecutor` lancia `std::runtime_error` |
+| Mutazione: precisione del formato di scambio ridotta a 9 cifre | GCC 13.3, Debug | `test_process_pool` fallisce (3 check); ripristinato, verde |
+| Ripetizione di `test_process_pool` (3 volte, con timeout reali) | GCC 13.3, Debug | verde in tutte e 3 |
+| Build senza pool (`OPTIPP_WITH_PROCESSPOOL=OFF`) | GCC 13.3, Debug | 10/10 |
+| Build con thread pool (`OPTIPP_WITH_THREADPOOL=ON`) | GCC 13.3, Release | 10/10; un warning GCC interno a `shared_ptr` (già noto) |
 
 Note sulle verifiche:
 - Il NSGA-II nativo richiede circa 1000 generazioni con popolazione 100 per coprire tutto il fronte LOTZ. Non è ancora ottimizzato né confrontato con NSGA-II-cpp a parità di valutazioni.
 - L'oracolo richiede GCC ≥ 14 o Clang ≥ 18 con libc++, perché NSGA-II-cpp usa `<print>`. Con GCC 13 l'oracolo non si compila e va escluso da CMake (`OPTIPP_ORACLE_TESTS=OFF`, default).
 - Non verificato: Clang con thread pool (la CI esegue Clang 18 solo in seriale), Windows/MSVC, build shared, `find_package` da install di terzi, robust design con valutazioni fallite (un NaN può propagarsi alla media).
+- Pool di processi: verificato solo su Linux con GCC 13.3. Il backend Windows di `TK4CPP::Process` (Job Object) non è testato. Nessun sanitizer eseguito sul pool.
+- Il test del pool usa timeout reali (circa 9 s di durata): su macchine molto cariche il timeout di 1 s potrebbe scattare su job sani.
 
 Bug confermati con AddressSanitizer sul codice originale (scratch, fuori dal repo) e ora risolti:
 - Latin Hypercube con più parametri che campioni: SEGV in `generateIndicesMatrix`.
@@ -80,7 +96,7 @@ Bug letti dal codice, non ancora riprodotti né risolti:
 ### TK4CPP (dipendenze candidate)
 - Framework C++23, CMake ≥ 3.23, MIT, `find_package(TK4CPP)`.
 - **Thread** (`TK4CPP::Thread`, namespace `TK4CPP::TP`): verificato. Usato da Opti++ per la valutazione parallela (`OPTIPP_WITH_THREADPOOL`), sottomodulo in `3rdParty/TK4CPP` con `add_subdirectory` limitato al modulo Thread.
-- **Process** (`TK4CPP::Process`, `run_sync`, `start_detached`, limiti di risorse): candidato per i worker distribuiti. Verificato su Linux il 2026-12-23 (GCC 13.3, Debug, `-Werror`): `process_tests` 54 test, 0 check falliti, 4 saltati (cgroup v2 assente).
+- **Process** (`TK4CPP::Process`, `run_sync`, `start_detached`, limiti di risorse): usato dal `ProcessPoolExecutor` (Fase 3). Verificato su Linux il 2026-12-23 (GCC 13.3, Debug, `-Werror`): `process_tests` 54 test, 0 check falliti, 4 saltati (cgroup v2 assente).
 - **Scheduler** (SQLite, job cron/interval): valutato, non necessario per il pool di processi della Fase 3 (nessun timeout sull'esecuzione dei job). Costruito nella build di valutazione: ctest 87 di 87 passati (Thread, JSON, Process, Scheduler).
 - **JSON** (backend `JSONCPP` / `PICOJSON` / `NLOHMANN`): scelto `JSONCPP`, default. Round-trip di double bit-exact su JSONCPP e NLOHMANN; PICOJSON perde il segno di `-0.0`.
 - **Assente**: nessun modulo di rete (HTTP / socket / RPC). La distribuzione su più macchine richiede un trasporto da decidere.
@@ -96,7 +112,9 @@ TechniqueParameters              validate() / validateFor(problem)
   RobustDesignParameters         sigma[], samples
 
 Algorithm::run()                 valida parameters() su Problem, poi execute() -> Result
-  Algorithm::evaluateBatch()     serial, oppure TK4CPP::TP::ThreadPool persistente (creato alla prima chiamata parallela) se threads > 1
+  Algorithm::evaluateBatch()     executor impostato -> BatchExecutor::evaluate(); altrimenti serial, oppure TK4CPP::TP::ThreadPool persistente se threads > 1
+    ProcessPoolExecutor          job JSON su disco -> worker (TK4CPP::Process, --optipp-worker) -> risultati JSON
+    worker (programma utente)    runWorkerIfRequested(argc, argv, problem) in main()
   Explorer(FullFactorial|LHS)    campionamento DOE su Problem
   Optimizer -> Nsga2             NSGA-II nativo (valori reali)
   RobustDesignAlgorithm          wrapper: perturba i punti di Pareto di un algoritmo base
@@ -123,9 +141,9 @@ Lacune dell'adattatore: parametri a valori fissi, parametri array e obiettivi `T
 1. ✅ Locale parallelo con `TK4CPP::Thread` (PR #2).
 2. ✅ Algoritmi con base class comune: `Explorer`, `Nsga2`, `RobustDesignAlgorithm` (PR #3).
 3. ✅ Adattatore `Model` → `Problem`: `Model::run(Algorithm&)` (verificato in `test_algorithms`). Ancora aperto: decidere se migrare anche `RobustDesignGenerator`.
-4. Distribuito senza rete: worker come processi con `TK4CPP::Process`, scambio via file JSON (job di campioni, risultati con obiettivi, vincoli, stato). Il coordinatore raccoglie i risultati.
+4. ✅ Distribuito senza rete: worker come processi con `TK4CPP::Process`, scambio via file JSON (`Wire`), `ProcessPoolExecutor` con bisezione dei job falliti (PR di `feat/phase3-process-pool`, verificato su Linux/GCC 13.3).
 5. Distribuito in rete: trasporto da scegliere. Opzioni: nuovo modulo TK4CPP (HTTP / socket), oppure riuso di `LauncherRestService` (da verificare dove è).
-6. API unica: `optimize(problem, algorithm, executor)` con executor `Serial`, `ThreadPool`, `ProcessPool`.
+6. API unica: `optimize(problem, algorithm, executor)` con executor `Serial`, `ThreadPool`, `ProcessPool`. Oggi l'executor esiste già come `Algorithm::setExecutor()`; manca la funzione unica.
 
 ## Convenzioni
 
