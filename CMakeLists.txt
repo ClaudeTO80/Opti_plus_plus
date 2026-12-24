@@ -135,6 +135,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testBounds OptiLib)
 	add_test(NAME bounds COMMAND testBounds)
 
+	add_executable(testTechniqueParameters test/test_technique_parameters.cpp)
+	target_link_libraries(testTechniqueParameters OptiLib)
+	add_test(NAME technique_parameters COMMAND testTechniqueParameters)
+
 	if (OPTIPP_ORACLE_TESTS)
 		set(NSGA2_DIR "${CMAKE_SOURCE_DIR}/3rdParty/NSGA-II-cpp/cpp")
 		add_executable(oracleNsga2Cpp

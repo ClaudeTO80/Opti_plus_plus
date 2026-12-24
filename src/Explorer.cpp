@@ -6,13 +6,16 @@
 
 namespace AnalysisGenerator
 {
-	Explorer::Explorer(Method method, std::size_t size) : method_(method), size_(size)
+	Explorer::Explorer(Method method, std::size_t size) : Explorer(ExplorerParameters(method, size))
 	{
-		if (size_ == 0)
-			throw std::invalid_argument("Explorer: size must be at least 1");
 	}
 
-	Result Explorer::run(const Problem& problem)
+	Explorer::Explorer(const ExplorerParameters& params) : options(params)
+	{
+		options.validate();
+	}
+
+	Result Explorer::execute(const Problem& problem)
 	{
 		// Describe the problem with the parameter block that the generators work on.
 		auto block = AnalysisParametersBlock::create();
@@ -24,8 +27,8 @@ namespace AnalysisGenerator
 		}
 
 		std::shared_ptr<Generator> generator;
-		const std::string sizeStr = std::to_string(size_);
-		if (method_ == Method::FullFactorial)
+		const std::string sizeStr = std::to_string(options.size);
+		if (options.method == Method::FullFactorial)
 		{
 			generator = std::make_shared<FullFactorial>(block);
 			for (const auto& name : names)

@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 #include "Problem.h"
+#include "TechniqueParameters.h"
 
 #ifdef OPTIPP_WITH_THREADPOOL
 namespace TK4CPP::TP
@@ -30,16 +31,29 @@ namespace AnalysisGenerator
 
 	/**
 	 * @brief Base class of every algorithm: explorers (sampling plans), optimisers and robust design.
-	 * @details A derived class implements run(). Evaluation of a batch of points goes through
-	 *          evaluateBatch(), so serial and parallel execution share the same code path.
+	 * @details Each derived class owns a parameter set (see parameters()) and implements execute().
+	 *          run() is not virtual: it validates the parameter set against the problem and then calls
+	 *          execute(), so a derived class cannot skip the validation. Evaluation of a batch of points
+	 *          goes through evaluateBatch(), so serial and parallel execution share the same code path.
 	 */
 	class Algorithm
 	{
 	public:
 		virtual ~Algorithm() = default;
 
-		/// Runs the algorithm on @p problem.
-		virtual Result run(const Problem& problem) = 0;
+		/**
+		 * @brief Runs the algorithm on @p problem.
+		 * @throws std::invalid_argument if parameters() is not valid for @p problem. No point is
+		 *         evaluated in that case.
+		 */
+		Result run(const Problem& problem)
+		{
+			parameters().validateFor(problem);
+			return execute(problem);
+		}
+
+		/// Parameter set of this algorithm, as the base class. The derived class also exposes it as `options`.
+		virtual const TechniqueParameters& parameters() const = 0;
 
 		/// Seed of the random number generator. Same seed and same problem give the same result.
 		void setSeed(std::uint32_t seed) { seed_ = seed; }
@@ -54,6 +68,9 @@ namespace AnalysisGenerator
 		std::size_t threads() const { return threads_; }
 
 	protected:
+		/// Runs the algorithm. Called by run() only after the parameters have been validated.
+		virtual Result execute(const Problem& problem) = 0;
+
 		/**
 		 * @brief Evaluates a batch of decision vectors.
 		 * @details An exception thrown by the evaluation function marks that point as failed:

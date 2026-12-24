@@ -1,7 +1,7 @@
 # Opti++
 ## Introduction
 Opti++ is a framework optimization library fully written in C++. Current version 0.1.0.0 is a preliminary release.  
-Currently there are working methodologies available out-of-the-box: DOE Full Factorial, DOE Latin Hypercube, and NSGA-II (real-coded), with a common `Algorithm` base class (`Explorer`, `Optimizer`/`Nsga2`, `RobustDesignAlgorithm`).  
+Currently there are working methodologies available out-of-the-box: DOE Full Factorial, DOE Latin Hypercube, and NSGA-II (real-coded), with a common `Algorithm` base class (`Explorer`, `Optimizer`/`Nsga2`, `RobustDesignAlgorithm`). Each algorithm has its own validated parameter set derived from `TechniqueParameters`.  
 Optional parallel evaluation uses a thread pool (`-DOPTIPP_WITH_THREADPOOL=ON`, requires C++23). Current status, verification results and the roadmap are in [doc/status/README.md](doc/status/README.md) and [doc/status/TODO.md](doc/status/TODO.md).  
 Working examples are available in folder /test.    
 Both code and documentation improvments are planned in short time. Documentation is available at this <a href="https://claudeto80.github.io/Opti_plus_plus/docs/html/index.html" target="_blank"> page </a>. A more generic project's overview is available <a href="https://myprogrammingexperiencecom.wordpress.com/opensource-projects/" target="_blank"> here </a>.<br>

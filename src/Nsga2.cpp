@@ -169,11 +169,9 @@ namespace AnalysisGenerator
 		}
 	}
 
-	Result Nsga2::run(const Problem& problem)
+	Result Nsga2::execute(const Problem& problem)
 	{
-		if (options.populationSize < 2)
-			throw std::invalid_argument("Nsga2: populationSize must be at least 2");
-
+		// The parameters have already been validated by Algorithm::run().
 		const std::size_t N = options.populationSize;
 		const auto& bounds = problem.bounds();
 		const double pm = options.mutationProbability < 0.0
