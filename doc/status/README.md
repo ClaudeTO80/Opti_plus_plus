@@ -55,7 +55,7 @@ Verifiche eseguite (sandbox, Ubuntu 24.04):
 Note sulle verifiche:
 - Il NSGA-II nativo richiede circa 1000 generazioni con popolazione 100 per coprire tutto il fronte LOTZ. Non è ancora ottimizzato né confrontato con NSGA-II-cpp a parità di valutazioni.
 - L'oracolo richiede GCC ≥ 14 o Clang ≥ 18 con libc++, perché NSGA-II-cpp usa `<print>`. Con GCC 13 l'oracolo non si compila e va escluso da CMake (`OPTIPP_ORACLE_TESTS=OFF`, default).
-- Non verificato: Clang, Windows/MSVC, build shared, `find_package` da install di terzi, robust design con valutazioni fallite (un NaN può propagarsi alla media).
+- Non verificato: Clang con thread pool (la CI esegue Clang 18 solo in seriale), Windows/MSVC, build shared, `find_package` da install di terzi, robust design con valutazioni fallite (un NaN può propagarsi alla media).
 
 Bug confermati con AddressSanitizer sul codice originale (scratch, fuori dal repo) e ora risolti:
 - Latin Hypercube con più parametri che campioni: SEGV in `generateIndicesMatrix`.
