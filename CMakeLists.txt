@@ -180,3 +180,7 @@ if(BUILD_TESTING)
 endif()
 
 #configure_file(version.h.in version.h)
+
+	add_executable(testOptAiNet test/test_optainet.cpp)
+	target_link_libraries(testOptAiNet OptiLib)
+	add_test(NAME optainet COMMAND testOptAiNet)

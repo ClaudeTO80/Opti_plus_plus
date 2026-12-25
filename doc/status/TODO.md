@@ -99,6 +99,15 @@ Fonti: archivio VAIS-0.5.0 (AMGA, ACO, operatori VAIS) e Freschi, Repetto, "Mult
 100. ✅ Verifica: 13/13 test in GCC 13 Debug, Clang 18 Debug (nuovi test), ASan+UBSan (nuovi test), GCC 13 Release con thread pool (incluso il confronto seriale-parallelo di AMGA).
 101. ⬜ Non verificato: Model::run(Algorithm&) con `Amga` e `Vais`, esecuzione parallela di VAIS (usa lo stesso `evaluateBatch` di AMGA, verificato), Windows/MSVC, esperimenti del paper.
 
+## Fase 8b — opt-aiNet (feat/vais-amga-aco)
+
+- ✅ 102. `OptAiNet` (`include/OptAiNet.h`, `src/OptAiNet.cpp`): opt-aiNet di de Castro e Timmis (CEC 2002), single-objective, multimodale. Test `test/test_optainet.cpp`, target `optainet`.
+- Deviazioni documentate in `OptAiNet.h`: mutazione e affinità nel box normalizzato `[0,1]^n`; vincoli con regole di fattibilità invece di penalità; `Result::pareto` elenca tutti i cellule di memoria (soluzioni multimodali).
+- Nota sul paper: il testo dice che il rapporto di mutazione tra migliore e peggiore è circa 1/2, ma l'Eq. (1) con f* in [0,1] dà exp(-1) ≈ 0.37. Si segue l'equazione.
+- ⚠️ Risultato da chiarire: sulla funzione Multi (Eq. 2) l'algoritmo trova 8–16 ottimi con 5 seed, contro i 61 riportati dal paper. Il valore migliore è ≈ 4.2537 in tutti i seed. Cause non ancora isolate: scala della mutazione (normalizzata vs. grandezze fisiche del paper) e criterio di stabilizzazione.
+- ⬜ Algoritmi successivi della famiglia aiNet (dopt-aiNet, m-AINet di Campelo et al. 2006): non implementati. Per m-AINet l'estrazione del PDF non ha restituito le equazioni né i parametri.
+- Verifiche: Debug GCC 13, ctest 14/14; ASan+UBSan su `testOptAiNet` senza report.
+
 ## Note aperte
 
 - Il repo `Opti_plus_plus` si chiama anche `opti_plus_plus` nei link: il remoto risponde con un redirect. Usare `ClaudeTO80/Opti_plus_plus`.
