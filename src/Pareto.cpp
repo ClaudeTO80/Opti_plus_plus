@@ -121,59 +121,89 @@ namespace AnalysisGenerator::Pareto
 
 namespace AnalysisGenerator::Pareto
 {
+	namespace
+	{
+		/// AMGA crowding of points that are pairwise distinct; see amgaCrowdingDistance().
+		std::vector<double> amgaCrowdingDistinct(const std::vector<std::vector<double>>& f,
+		                                         const std::vector<std::size_t>& front)
+		{
+			const double inf = std::numeric_limits<double>::infinity();
+			const std::size_t n = front.size();
+			std::vector<double> dist(n, 0.0);
+			if (n == 0)
+				return dist;
+			if (n <= 2)
+			{
+				std::fill(dist.begin(), dist.end(), inf);
+				return dist;
+			}
+
+			const std::size_t m = f[front[0]].size();
+			std::vector<std::size_t> order(n);
+			std::vector<double> value(n);
+			for (std::size_t k = 0; k < m; ++k)
+			{
+				double lo = inf;
+				double hi = -inf;
+				for (std::size_t p = 0; p < n; ++p)
+				{
+					lo = std::min(lo, f[front[p]][k]);
+					hi = std::max(hi, f[front[p]][k]);
+				}
+				for (std::size_t p = 0; p < n; ++p)
+					value[p] = (hi == lo) ? 0.0 : (f[front[p]][k] - lo) / (hi - lo);
+
+				std::iota(order.begin(), order.end(), 0);
+				std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b)
+				{
+					return value[a] < value[b];
+				});
+
+				dist[order.front()] = inf;
+				dist[order.back()] = inf;
+				for (std::size_t j = 1; j + 1 < n; ++j)
+				{
+					if (!std::isfinite(dist[order[j]]))
+						continue;
+					const double l = value[order[j]] - value[order[j - 1]];
+					const double r = value[order[j + 1]] - value[order[j]];
+					dist[order[j]] += l * r;
+				}
+			}
+			return dist;
+		}
+	}
+
 	std::vector<double> amgaCrowdingDistance(
 		const std::vector<std::vector<double>>& f,
 		const std::vector<std::size_t>& front)
 	{
-		const double inf = std::numeric_limits<double>::infinity();
 		const std::size_t n = front.size();
 		std::vector<double> dist(n, 0.0);
-		if (n == 0)
-			return dist;
-		if (n <= 2)
+
+		// Identical objective vectors are removed before the computation (paper, sec. 2.2.2): the first
+		// copy is the representative, the other copies keep zero and do not shrink the gaps of the neighbours.
+		std::vector<std::size_t> reps;
+		for (std::size_t p = 0; p < n; ++p)
 		{
-			std::fill(dist.begin(), dist.end(), inf);
-			return dist;
+			bool seen = false;
+			for (std::size_t q : reps)
+				if (f[front[q]] == f[front[p]])
+				{
+					seen = true;
+					break;
+				}
+			if (!seen)
+				reps.push_back(p);
 		}
 
-		const std::size_t m = f[front[0]].size();
-		std::vector<std::size_t> order(n);
-		std::vector<double> value(n);
-		for (std::size_t k = 0; k < m; ++k)
-		{
-			double lo = inf;
-			double hi = -inf;
-			for (std::size_t p = 0; p < n; ++p)
-			{
-				lo = std::min(lo, f[front[p]][k]);
-				hi = std::max(hi, f[front[p]][k]);
-			}
-			for (std::size_t p = 0; p < n; ++p)
-				value[p] = (hi == lo) ? 0.0 : (f[front[p]][k] - lo) / (hi - lo);
-
-			std::iota(order.begin(), order.end(), 0);
-			std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b)
-			{
-				return value[a] < value[b];
-			});
-
-			dist[order.front()] = inf;
-			dist[order.back()] = inf;
-			for (std::size_t j = 1; j + 1 < n; ++j)
-			{
-				if (!std::isfinite(dist[order[j]]))
-					continue;
-				const double l = value[order[j]] - value[order[j - 1]];
-				const double r = value[order[j + 1]] - value[order[j]];
-				dist[order[j]] += l * r;
-			}
-		}
-
-		// Identical objective vectors: the first copy keeps its value, the others get zero.
-		for (std::size_t a = 0; a < n; ++a)
-			for (std::size_t b = a + 1; b < n; ++b)
-				if (f[front[a]] == f[front[b]])
-					dist[b] = 0.0;
+		std::vector<std::size_t> repFront;
+		repFront.reserve(reps.size());
+		for (std::size_t q : reps)
+			repFront.push_back(front[q]);
+		const auto cd = amgaCrowdingDistinct(f, repFront);
+		for (std::size_t k = 0; k < reps.size(); ++k)
+			dist[reps[k]] = cd[k];
 		return dist;
 	}
 }
