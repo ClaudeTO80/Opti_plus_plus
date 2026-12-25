@@ -5,6 +5,7 @@ Opti++ is an optimisation and design-exploration framework written in C++23. Cur
 Every technique is an `Algorithm`: it takes a `Problem` (decision variables with bounds, objective directions, constraints and an evaluation function) and returns a `Result` (decision vectors, objective values, constraint violations and the Pareto front). The available techniques are:
 
 - **Explorers** (sampling plans): Full Factorial and Latin Hypercube (`Explorer`).
+- **Design strategies** (`DesignStrategy`, coded units in [-1, 1]): two-level fractional factorial, face-centred CCF, Box-Behnken, Plackett-Burman, definitive screening (Paley I only), maximin Latin hypercube, and D- and I-optimal designs (`OptimalDesign`). `analysis` (`DesignAnalysis`): OLS by Householder QR, coefficient standard errors and lack of fit with replicates; no p-values yet.
 - **Optimisers**: NSGA-II for real-coded variables (`Nsga2`), AMGA (`Amga`), VAIS (`Vais`), and opt-aiNet for single-objective multimodal problems (`OptAiNet`).
 - **Combinatorial optimisation**: Ant System and Ant Colony System (`AntColony`, `ConstructiveProblem`).
 - **Robust design** (`RobustDesignAlgorithm`).

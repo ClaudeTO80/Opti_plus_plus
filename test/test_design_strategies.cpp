@@ -278,7 +278,9 @@ static void testByName()
 {
 	CHECK(byName("box-behnken")->name() == "box-behnken");
 	CHECK(byName("central-composite-faced")->name() == "central-composite-faced");
-	CHECK(throwsInvalid([] { byName("plackett-burman"); }, "unknown design strategy"));
+	// Plackett-Burman is now available by name (phase 9); a fractional design still needs its generators.
+	CHECK(byName("plackett-burman")->name() == "plackett-burman");
+	CHECK(throwsInvalid([] { byName("fractional-factorial"); }, "unknown design strategy"));
 }
 
 static void testExplorerWithStrategy()

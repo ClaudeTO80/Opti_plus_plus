@@ -172,6 +172,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testDesignStrategies OptiLib)
 	add_test(NAME design_strategies COMMAND testDesignStrategies)
 
+	add_executable(testDoePhase9 test/test_doe_phase9.cpp)
+	target_link_libraries(testDoePhase9 OptiLib)
+	add_test(NAME doe_phase9 COMMAND testDoePhase9)
+
 	if (OPTIPP_WITH_PROCESSPOOL)
 		add_executable(testProcessPool test/test_process_pool.cpp)
 		target_link_libraries(testProcessPool OptiLib)

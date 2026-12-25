@@ -19,9 +19,20 @@ namespace AnalysisGenerator
 	};
 
 	/**
+	 * @brief Terms of the regression model an optimal design is built for.
+	 */
+	enum class ModelTerms
+	{
+		Linear,               ///< Intercept and main effects.
+		LinearInteractions,   ///< Intercept, main effects and all two-factor interactions.
+		Quadratic             ///< Intercept, main effects, two-factor interactions and pure quadratic terms.
+	};
+
+	/**
 	 * @brief Description of the experiment a strategy has to design for.
-	 * @details Only continuous factors are supported in this phase. Every strategy is stateless: all the
-	 *          variation between one design and another lives here.
+	 * @details Every strategy is stateless: all the variation between one design and another lives here.
+	 *          Fixed-structure designs (fractional factorial, CCF, Box-Behnken, Plackett-Burman, definitive
+	 *          screening) need continuous factors. Optimal designs also accept discrete factors through levels.
 	 */
 	struct DesignSpec
 	{
@@ -30,6 +41,12 @@ namespace AnalysisGenerator
 		std::size_t maxRuns = 0;                        ///< Run budget. 0 means no limit.
 		std::size_t centrePoints = 0;                   ///< Centre runs appended to the design.
 		bool extremeCornersAllowed = true;              ///< False excludes designs that set every factor to a bound at once.
+		ModelTerms terms = ModelTerms::Linear;          ///< Model the optimal designs are built for.
+		/// Coded levels of the candidate set used by optimal designs, one vector per factor.
+		/// An empty vector means the factor is continuous and takes candidateLevels.
+		std::vector<std::vector<double>> levels;
+		/// Coded levels of every continuous factor in the candidate set of optimal designs.
+		std::vector<double> candidateLevels{ -1.0, 0.0, 1.0 };
 
 		std::size_t numFactors() const { return bounds.size(); }
 	};
@@ -139,6 +156,78 @@ namespace AnalysisGenerator
 	};
 
 	/**
+	 * @brief Plackett-Burman two-level screening design with N runs for up to N-1 factors.
+	 * @details Built from the cyclic generator rows of the Plackett-Burman tables for N = 8, 12, 20 and 24.
+	 *          Every column is balanced and the columns are mutually orthogonal, so main effects are estimated
+	 *          free of one another, but each is partially aliased with two-factor interactions. Every run sets
+	 *          all factors to a bound, so it is incompatible with extremeCornersAllowed = false.
+	 */
+	class PlackettBurman : public DesignStrategy
+	{
+	public:
+		std::string name() const override { return "plackett-burman"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// Smallest tabulated N with N-1 >= k, or 0 when no tabulated design has enough columns.
+		static std::size_t runsFor(std::size_t k);
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+	};
+
+	/**
+	 * @brief Definitive screening design (Jones and Nachtsheim): 2k+1 runs, three levels per factor.
+	 * @details Rows are C, -C and a centre run, where C is a conference matrix of order k. The construction uses the
+	 *          Paley I conference matrix, which exists when k = q+1 for a prime q with q = 1 (mod 4). Other orders
+	 *          (for example k = 8 or 10) need other constructions and are reported as incompatible.
+	 *          No run sets every factor to a bound, so it is compatible with extremeCornersAllowed = false.
+	 */
+	class DefinitiveScreening : public DesignStrategy
+	{
+	public:
+		std::string name() const override { return "definitive-screening"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// True when the Paley I construction gives a conference matrix of order @p k.
+		static bool supports(std::size_t k);
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+	};
+
+	/**
+	 * @brief Latin hypercube with a fixed number of runs, chosen to maximise the minimum distance between runs.
+	 * @details Each column is a random permutation of the strata with a uniform jitter inside each stratum. Several
+	 *          random starts are improved by swapping two entries of one column, which keeps the Latin property,
+	 *          and a swap is kept when it does not decrease the minimum distance. Deterministic for a given seed.
+	 */
+	class MaximinLatinHypercube : public DesignStrategy
+	{
+	public:
+		/**
+		 * @param runs      Runs of the Latin hypercube, centre points excluded. Must be at least 2.
+		 * @param seed      Seed of the random generator.
+		 * @param restarts  Number of random starts, at least 1.
+		 * @throws std::invalid_argument if runs < 2 or restarts == 0.
+		 */
+		MaximinLatinHypercube(std::size_t runs, std::uint32_t seed = 1, std::size_t restarts = 20);
+
+		std::string name() const override { return "maximin-latin-hypercube"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// Minimum Euclidean distance between two runs of @p rows (coded units). Zero for fewer than two rows.
+		static double minimumDistance(const std::vector<std::vector<double>>& rows);
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+
+	private:
+		std::size_t runs_;
+		std::uint32_t seed_;
+		std::size_t restarts_;
+	};
+
+	/**
 	 * @brief Maps a coded design onto the physical bounds: x = centre + halfRange * coded.
 	 * @throws std::invalid_argument if the number of factors differs from the bounds, or a coded value lies
 	 *         outside [-1, 1] (that point would leave the admissible box).
@@ -162,13 +251,17 @@ namespace AnalysisGenerator
 	 *          generators chosen to maximise the resolution, by exhaustive search over the base words when the
 	 *          number of combinations is at most 2e6, and greedily otherwise.
 	 *          Quadratic goals get CCF and Box-Behnken; when extremeCornersAllowed is false only Box-Behnken is listed.
+	 *          The Plackett-Burman, definitive screening and optimal designs are not listed here: request them by
+	 *          name with byName() or construct them directly.
 	 *          An empty list means that no strategy fits.
 	 */
 	std::vector<Recommendation> recommend(const DesignSpec& spec);
 
 	/**
-	 * @brief Strategy with a fixed name: "central-composite-faced" or "box-behnken".
-	 * @throws std::invalid_argument for any other name. Fractional designs need explicit generators.
+	 * @brief Strategy with a fixed name: "central-composite-faced", "box-behnken", "plackett-burman",
+	 *        "definitive-screening", "d-optimal" or "i-optimal".
+	 * @throws std::invalid_argument for any other name. Fractional designs need explicit generators, and maximin
+	 *         Latin hypercubes need a run count (use the constructor).
 	 */
 	std::shared_ptr<const DesignStrategy> byName(const std::string& name);
 }
