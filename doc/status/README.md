@@ -34,6 +34,8 @@ Componenti esistenti:
   - `runWorkerIfRequested(argc, argv, problem)`: il programma worker la chiama all'inizio di `main`. Invocazione: `<worker> --optipp-worker <job.json> <results.json>`. Ritorna -1 se non è una chiamata da worker.
   - `ProcessPoolExecutor` (`ProcessPoolExecutor.h`, solo con `OPTIPP_WITH_PROCESSPOOL`): scrive i job in una cartella temporanea e lancia i worker con `TK4CPP::Process`, al massimo `workers` alla volta. Un job che esce con codice diverso da 0, va in timeout o produce un risultato illeggibile viene spezzato a metà finché non si isola il punto. Un punto che fallisce `maxRetries` volte diventa una valutazione fallita. `stats()` conta job avviati, job falliti, punti persi (solo crash e timeout: un punto che lancia eccezione è riportato dal worker come fallito).
 
+- **Persistenza** (fase 7 del TODO, opzionale con `OPTIPP_WITH_PERSISTENCE=ON`, libreria separata `OptiPersistence`): `Dataset` (problema, campioni, valutazioni, fronte di Pareto) salvato come JSON (`TK4CPP::JSON`), XML (`TK4CPP::XML`, libxml2) o in un database SQLite3 (`TK4CPP::DB`). `SqliteStore` tiene più sessioni con parametri in chiave/valore; `evaluate()` riprende i campioni pendenti dopo un’interruzione e calcola il fronte di Pareto a fine corsa. Il formato `Wire` della fase 3 resta invariato.
+
 Modifiche pubblicate su `master`:
 - **PR #2** (merge `1b3695f`): build ripristinata; metodi dichiarati e mai definiti implementati; flag `OPTIPP_DUMP_FEAS` / `OPTIPP_DUMP_PARETO` corretti (erano invertiti); test portabili; esecuzione parallela opzionale con `OPTIPP_WITH_THREADPOOL` (default OFF, richiede C++23) e `Model::setThreads(n)`; `Model::run()` lancia errore se `setObjf` non è stata chiamata.
 - **PR #3** (merge `a7796a7`): fix del Latin Hypercube (più variabili che campioni, stato azzerato a ogni `generate()`, sottoinsiemi per variabile, seme `setSeed`); fix del Full Factorial (stato azzerato, un solo livello senza NaN); nuova gerarchia `Problem` / `Algorithm` / `Explorer` / `Optimizer` / `Nsga2` / `RobustDesignAlgorithm`; sottomoduli in `3rdParty/`; `CMakeLists.txt` aggiornato con `add_subdirectory(3rdParty/TK4CPP)` (solo modulo Thread) e opzione `OPTIPP_ORACLE_TESTS` (default OFF).
@@ -72,6 +74,8 @@ Verifiche eseguite (sandbox, Ubuntu 24.04):
 | Ripetizione di `test_process_pool` (3 volte, con timeout reali) | GCC 13.3, Debug | verde in tutte e 3 |
 | Build senza pool (`OPTIPP_WITH_PROCESSPOOL=OFF`) | GCC 13.3, Debug | 10/10 |
 | Build con thread pool (`OPTIPP_WITH_THREADPOOL=ON`) | GCC 13.3, Release | 10/10; un warning GCC interno a `shared_ptr` (già noto) |
+| Persistenza JSON, XML e SQLite3 (`testPersistence`, fase 7) | GCC 13.3, Debug, `OPTIPP_WITH_PERSISTENCE=ON` | 17/17 test in ctest; round trip bit-exact su valori speciali; corsa interrotta e ripresa uguale a una corsa unica; degradazione di precisione rilevata |
+| Build di default, senza persistenza | GCC 13.3, Debug | 18/18 test in ctest |
 
 Note sulle verifiche:
 - Il NSGA-II nativo richiede circa 1000 generazioni con popolazione 100 per coprire tutto il fronte LOTZ. Non è ancora ottimizzato né confrontato con NSGA-II-cpp a parità di valutazioni.

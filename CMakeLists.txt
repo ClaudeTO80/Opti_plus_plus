@@ -27,14 +27,23 @@ file(WRITE include/version.h
 
 # Third-party code lives under 3rdParty/ (git submodules).
 # Only the modules that are needed are built: Thread for the thread pool, Process for the process pool.
-if (OPTIPP_WITH_THREADPOOL OR OPTIPP_WITH_PROCESSPOOL)
+option(OPTIPP_WITH_PERSISTENCE "Save and resume samples, evaluations and Pareto fronts: JSON, XML (libxml2) and SQLite3 (TK4CPP::DB)" OFF)
+
+if (OPTIPP_WITH_THREADPOOL OR OPTIPP_WITH_PROCESSPOOL OR OPTIPP_WITH_PERSISTENCE)
 	set(TK4CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 	set(TK4CPP_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 	foreach(mod UTILITY XML ZIP LOGGING JSON CSV JWT CRYPTO ENCODE DB SCHEDULER)
 		set(TK4CPP_BUILD_${mod} OFF CACHE BOOL "" FORCE)
 	endforeach()
+	# Utility (needed by XML) depends on Thread, so persistence turns both on.
 	set(TK4CPP_BUILD_THREAD ${OPTIPP_WITH_THREADPOOL} CACHE BOOL "" FORCE)
 	set(TK4CPP_BUILD_PROCESS ${OPTIPP_WITH_PROCESSPOOL} CACHE BOOL "" FORCE)
+	if (OPTIPP_WITH_PERSISTENCE)
+		set(TK4CPP_BUILD_THREAD ON CACHE BOOL "" FORCE)
+		foreach(mod UTILITY XML JSON DB)
+			set(TK4CPP_BUILD_${mod} ON CACHE BOOL "" FORCE)
+		endforeach()
+	endif()
 	add_subdirectory(3rdParty/TK4CPP)
 endif()
 
@@ -204,5 +213,23 @@ if (OPTIPP_BUILD_EXAMPLES)
 	if(BUILD_TESTING)
 		add_test(NAME example_nsga2_zdt1 COMMAND exampleNsga2Zdt1)
 		add_test(NAME example_explorer_latin_hypercube COMMAND exampleExplorerLatinHypercube)
+	endif()
+endif()
+
+# Persistence: JSON, XML and SQLite3 stores of samples, evaluations and Pareto fronts (src/persistence/).
+# A separate library, so that OptiLib itself does not depend on TK4CPP::JSON, XML or DB.
+if (OPTIPP_WITH_PERSISTENCE)
+	file(GLOB OptiPersistence_src "src/persistence/*.cpp")
+	add_library(OptiPersistence STATIC ${OptiPersistence_src})
+	target_include_directories(OptiPersistence PUBLIC "include")
+	target_link_libraries(OptiPersistence PUBLIC OptiLib TK4CPP::JSON TK4CPP::XML TK4CPP::DB)
+	set_target_properties(OptiPersistence PROPERTIES
+		ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+		OUTPUT_NAME "OptiPersistence")
+
+	if(BUILD_TESTING)
+		add_executable(testPersistence test/test_persistence.cpp)
+		target_link_libraries(testPersistence OptiPersistence)
+		add_test(NAME persistence COMMAND testPersistence)
 	endif()
 endif()
