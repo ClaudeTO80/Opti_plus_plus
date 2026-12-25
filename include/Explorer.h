@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <memory>
@@ -19,7 +20,11 @@ namespace AnalysisGenerator
 	{
 	public:
 		/// Sampling plan.
-		enum class Method { FullFactorial, LatinHypercube };
+		/// - FullFactorial: grid of `size` levels per variable.
+		/// - LatinHypercube: `size` samples, one per stratum of each variable (seeded by Algorithm::seed()).
+		/// - RandomSampling: `size` points drawn uniformly from the box (seeded by Algorithm::seed()).
+		///   Requires finite bounds on every variable.
+		enum class Method { FullFactorial, LatinHypercube, RandomSampling };
 
 		ExplorerParameters() = default;
 
@@ -51,6 +56,18 @@ namespace AnalysisGenerator
 		{
 			if (!strategy && size == 0)
 				throw std::invalid_argument("Explorer: size must be at least 1");
+		}
+
+		/// Random sampling draws uniformly from each variable's interval, so the bounds must be finite.
+		/// Only checked without a design strategy, since the strategy does not use the method.
+		void validateFor(const Problem& problem) const override
+		{
+			validate();
+			if (strategy || method != Method::RandomSampling)
+				return;
+			for (const auto& b : problem.bounds())
+				if (!std::isfinite(b.first) || !std::isfinite(b.second))
+					throw std::invalid_argument("Explorer: RandomSampling requires finite bounds on every variable");
 		}
 	};
 

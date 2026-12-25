@@ -158,3 +158,15 @@ Lacune dell'adattatore: parametri a valori fissi, parametri array e obiettivi `T
 - Flusso di default per le modifiche al repo: branch dedicato, commit, push, pull request, merge su `master` se la verifica è passata. Il branch di default del repo è `master`, non `main`.
 - Il clone di lavoro `/home/claude/opti_plus_plus` ha origin `https://github.com/ClaudeTO80/opti_plus_plus`, che reindirizza al nome canonico `Opti_plus_plus`.
 - Per le API GitHub in sandbox si usa REST (`gh api`); GraphQL non è disponibile.
+
+## Aggiornamento 2026-12-25 (fase 6)
+
+Voci chiuse in `doc/status/TODO.md`: 41 (robust design con perturbazioni fallite), 42 (campionamento casuale in `Explorer`), 45 (test dei setter di `AnalysisParameter`). Voce 39 (NSGA-II) aperta: misure di tempo e sweep dei parametri fatti, confronto a operatori equivalenti richiede un NSGA-II binario.
+
+Nuovo test `benchmark_functions` (`test/test_benchmark_functions.cpp`, funzioni in `test/TestFunctions.h`): 18 controlli, 16 passano. Falliscono G06 (vincoli, −6914.97 contro −6961.81) e ZDT3 (errore massimo sul fronte 0.0124 contro 0.01). Le soglie sono quelle fissate prima della corsa e non sono state modificate.
+
+| Verifica | Compilatore | Risultato |
+|---|---|---|
+| Build Debug, `-Wall -Wextra` | GCC 13.3 | build senza warning nei file modificati; ctest: tutti i test verdi tranne `benchmark_functions` |
+| Build Debug | Clang 18.1 | build senza warning nei file modificati; ctest: tutti i test verdi tranne `benchmark_functions` |
+| Oracolo NSGA-II-cpp | GCC 14.2 Release | ctest 19/20: l'oracolo passa; fallisce solo `benchmark_functions` |

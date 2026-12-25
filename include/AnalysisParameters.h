@@ -121,6 +121,7 @@ namespace AnalysisGenerator
 	private:
 
 		friend class AnalysisParameterCreator;
+		friend struct AnalysisParameterTestAccess;  ///< Test-only: lets test/test_bounds.cpp drive the setters below.
 		AnalysisParameter() {}
 		AnalysisParameter(std::string name, double lb, double ub);
 		AnalysisParameter(std::string name, const std::vector<double>& values);
