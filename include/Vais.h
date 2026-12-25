@@ -55,7 +55,9 @@ namespace AnalysisGenerator
 			std::vector<double> fitness;                 ///< One value per point; lower is better.
 			std::vector<std::size_t> dominationCounts;   ///< Number of points that dominate each point.
 			std::vector<std::size_t> dominatedCounts;    ///< Number of points each point dominates.
+			/// Number of non-dominated points.
 			std::size_t nondominatedCount = 0;
+			/// Number of dominated points.
 			std::size_t dominatedCount = 0;
 		};
 

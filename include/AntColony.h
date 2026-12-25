@@ -80,9 +80,13 @@ namespace AnalysisGenerator
 	class ConstructiveProblem
 	{
 	public:
+		/// Moves that can extend a partial solution.
 		using MovesFunction = std::function<std::vector<AntComponent>(const AntSolution&)>;
+		/// Heuristic desirability of the move from one component to another.
 		using HeuristicFunction = std::function<double(AntComponent, AntComponent)>;
+		/// Returns true when a solution is complete.
 		using CompleteFunction = std::function<bool(const AntSolution&)>;
+		/// Cost of a complete solution, to be minimised.
 		using CostFunction = std::function<double(const AntSolution&)>;
 
 		/**
@@ -91,10 +95,15 @@ namespace AnalysisGenerator
 		ConstructiveProblem(std::size_t componentCount, MovesFunction feasibleMoves, HeuristicFunction heuristic,
 		                    CompleteFunction isComplete, CostFunction cost);
 
+		/// Number of components of a complete solution.
 		std::size_t componentCount() const noexcept { return componentCount_; }
+		/// Moves that can extend the partial solution @p s.
 		std::vector<AntComponent> feasibleMoves(const AntSolution& s) const { return feasibleMoves_(s); }
+		/// Heuristic value of the move from @p from to @p to.
 		double heuristic(AntComponent from, AntComponent to) const { return heuristic_(from, to); }
+		/// True when @p s is a complete solution.
 		bool isComplete(const AntSolution& s) const { return isComplete_(s); }
+		/// Cost of the solution @p s, to be minimised.
 		double cost(const AntSolution& s) const { return cost_(s); }
 
 	private:
@@ -113,6 +122,7 @@ namespace AnalysisGenerator
 	struct AntColonyResult
 	{
 		AntSolution best;                          ///< Best complete solution found.
+		/// Cost of the best solution; infinity when no complete solution was found.
 		double bestCost = std::numeric_limits<double>::infinity();
 		std::vector<double> bestCostHistory;       ///< Best cost after each iteration.
 		std::size_t iterations = 0;                ///< Iterations performed.
@@ -142,6 +152,7 @@ namespace AnalysisGenerator
 
 		/// Seed of the random number generator.
 		void setSeed(std::uint32_t seed) { seed_ = seed; }
+		/// Seed of the random number generator.
 		std::uint32_t seed() const { return seed_; }
 
 		/**

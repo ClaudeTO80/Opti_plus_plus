@@ -68,6 +68,7 @@ namespace AnalysisGenerator
 		explicit UpperBounded(double ub);
 
 		bool isSatisfied(double value) const override;
+		/// Upper limit (inclusive).
 		double ub() const { return ub_; }
 
 	private:
@@ -88,6 +89,7 @@ namespace AnalysisGenerator
 		explicit LowerBounded(double lb);
 
 		bool isSatisfied(double value) const override;
+		/// Lower limit (inclusive).
 		double lb() const { return lb_; }
 
 	private:
@@ -109,7 +111,9 @@ namespace AnalysisGenerator
 		DoubleBounded(double lb, double ub);
 
 		bool isSatisfied(double value) const override;
+		/// Lower limit (inclusive).
 		double lb() const { return lb_; }
+		/// Upper limit (inclusive).
 		double ub() const { return ub_; }
 
 	private:
@@ -134,7 +138,9 @@ namespace AnalysisGenerator
 		explicit ValuesList(std::vector<double> values, double tolerance = 0.0);
 
 		bool isSatisfied(double value) const override;
+		/// Admissible values.
 		const std::vector<double>& values() const { return values_; }
+		/// Absolute tolerance of the comparison.
 		double tolerance() const { return tolerance_; }
 
 	private:

@@ -1,6 +1,6 @@
 /*!
 @page Optipp_Strategies Strategies
-@section Introduction
+@section Optipp_StrategiesIntro Introduction
 Opti++ supplies a given set of analysis exploration techniques out of the box. In this pages there is an overall description.
 
 @section Optipp_DoE Design Of Experiment (DOE)

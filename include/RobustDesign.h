@@ -5,6 +5,7 @@
 
 namespace AnalysisGenerator
 {
+	/// @brief Options of the robust design generator.
 	class RobustDesignOptions : public GeneratorOptions
 	{
 	public:
@@ -14,9 +15,12 @@ namespace AnalysisGenerator
 		}
 	};
 
+	/// @brief Robust design generator: builds perturbed samples around a nominal point.
 	class RobustDesignGenerator : public Generator
 	{
 	public:
+		/// Creates a generator around the nominal point @p input, with standard deviations @p stdDev
+		/// and @p samples perturbations.
 		RobustDesignGenerator(	const std::vector<double>& input,
 								const std::vector<double>& stdDev,
 								int samples) :
@@ -24,7 +28,9 @@ namespace AnalysisGenerator
 								stdDev_(stdDev),
 								numSamples_(samples){}
 
+		/// Generates the perturbed samples. Returns false on failure.
 		virtual bool generate() override;
+		/// Sets the default options. This generator has none to set.
 		virtual void setOptions() override
 		{
 				

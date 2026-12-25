@@ -58,6 +58,7 @@ namespace AnalysisGenerator
 
 		/// Seed of the random number generator. Same seed and same problem give the same result.
 		void setSeed(std::uint32_t seed) { seed_ = seed; }
+		/// Seed of the random number generator. Same seed and same problem give the same result.
 		std::uint32_t seed() const { return seed_; }
 
 		/// Converts objectives to minimisation form (Maximize objectives are negated).
@@ -66,6 +67,7 @@ namespace AnalysisGenerator
 		/// Number of worker threads used to evaluate batches (1 = serial).
 		/// Effective only when the library is built with OPTIPP_WITH_THREADPOOL.
 		void setThreads(std::size_t threads) { threads_ = threads ? threads : 1; }
+		/// Number of worker threads used to evaluate batches (1 = serial).
 		std::size_t threads() const { return threads_; }
 
 		/**
@@ -74,6 +76,7 @@ namespace AnalysisGenerator
 		 *          return to the in-process evaluation. The executor is shared, not owned exclusively.
 		 */
 		void setExecutor(std::shared_ptr<BatchExecutor> executor) { executor_ = std::move(executor); }
+		/// Executor installed with setExecutor(), or null when batches are evaluated in process.
 		const std::shared_ptr<BatchExecutor>& executor() const { return executor_; }
 
 	protected:

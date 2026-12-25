@@ -12,24 +12,30 @@
 
 namespace AnalysisGenerator
 {
+	/// @brief A single named option of a generator. Its value is stored as text and converted when read.
 	class GeneratorOption
 	{
 	public:
+		/// Sets the value from a string.
 		void value(std::string value);
 		template<
 			typename T, //real type
 			typename = typename std::enable_if_t<std::is_arithmetic_v<T>> >
+		/// Sets the value from an arithmetic type.
 		void value(T value) { value_ = Utils::Stringify(value); }
 		template<
 			typename T, //real type
 			typename = typename std::enable_if_t<std::is_arithmetic_v<T>> >
+		/// Sets the value from a vector of arithmetic values.
 		void value(std::vector<T> value) { value_ = Utils::Stringify(value); }
+		/// Returns the value as text.
 		std::string asString();
 		
 
 		template<
 			typename T,
 			typename = typename std::enable_if_t<std::is_arithmetic_v<T>>>
+		/// Returns the value converted to T.
 		T value() 
 		{ 
 			std::stringstream ss(value_);
@@ -86,6 +92,7 @@ namespace AnalysisGenerator
 
 	};
 
+	/// @brief Set of named options of a generator.
 	class GeneratorOptions
 	{
 	public:
@@ -93,12 +100,19 @@ namespace AnalysisGenerator
 
 		GeneratorOptions();
 
+		/// Adds a string option and returns it.
 		const std::shared_ptr <GeneratorOption>& addOption(std::string name, std::string value);
+		/// Adds an integer option and returns it.
 		const std::shared_ptr <GeneratorOption>& addOption(std::string name, int value);
+		/// Adds a floating point option and returns it.
 		const std::shared_ptr <GeneratorOption>& addOption(std::string name, double value);
+		/// Adds a float option and returns it.
 		const std::shared_ptr <GeneratorOption>& addOption(std::string name, float value);
+		/// True when an option named @p name exists.
 		bool hasOption(std::string name);
+		/// Returns the option named @p name, or null if it does not exist.
 		const std::shared_ptr <GeneratorOption>& getOption(std::string name);
+		/// Sets the value of an existing option. Returns false if there is no option named @p name.
 		bool setOption(std::string name, std::string value)
 		{
 			auto temp = opts_.find(name);
@@ -110,7 +124,9 @@ namespace AnalysisGenerator
 		}
 
 	//private:
+		/// Options, by name.
 		std::map<std::string, std::shared_ptr<GeneratorOption>> opts_;
+		/// Option names, in insertion order.
 		std::vector<std::string> names_;
 	};
 }

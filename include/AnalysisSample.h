@@ -6,11 +6,13 @@
 namespace AnalysisGenerator
 {
 	class SamplesSet;
+	/// @brief A single sample of an analysis: one value per parameter.
 	class Sample
 	{
 	public:
 		friend class AnalysisParametersBlock;
 		friend class SamplesSet;
+		/// Values of the sample, one per parameter.
 		const std::vector<double>& getValues() { return values_; }
 	private:
 		
@@ -19,12 +21,15 @@ namespace AnalysisGenerator
 		std::vector<double> values_;
 	};
 
+	/// @brief Set of samples of an analysis.
 	class SamplesSet
 	{
 		friend class AnalysisParametersBlock;
 	public:
 		SamplesSet();
+		/// Number of samples in the set.
 		size_t dim();
+		/// Reserves storage for @p dim samples. It does not change the number of samples.
 		void capacity(size_t dim);
 		
 	private:

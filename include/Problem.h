@@ -34,6 +34,7 @@ namespace AnalysisGenerator
 	class Problem
 	{
 	public:
+		/// Evaluation function: maps a decision vector to its Evaluation.
 		using Function = std::function<Evaluation(const std::vector<double>&)>;
 
 		/**
@@ -47,10 +48,15 @@ namespace AnalysisGenerator
 		        std::size_t numConstraints,
 		        Function f);
 
+		/// Lower and upper bound of each decision variable, as given to the constructor.
 		const std::vector<std::pair<double, double>>& bounds() const { return bounds_; }
+		/// Optimisation direction of each objective.
 		const std::vector<Sense>& senses() const { return senses_; }
+		/// Number of decision variables.
 		std::size_t numVariables() const { return bounds_.size(); }
+		/// Number of objectives.
 		std::size_t numObjectives() const { return senses_.size(); }
+		/// Number of constraints.
 		std::size_t numConstraints() const { return numConstraints_; }
 
 		/// Admissible range of each decision variable, as DoubleBounded objects.

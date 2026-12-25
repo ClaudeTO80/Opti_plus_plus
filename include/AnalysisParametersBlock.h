@@ -14,17 +14,17 @@ namespace AnalysisGenerator
 	/**
 	A self-consistent data storage with all information required for problem definition and samples management.
 	In order to have a complete data set there are a set of information:
-	 - definition of all parameters (member data @ref params_)
-	 - definition of all objectives (member data @ref objs_)
-	 - definition of all constraints (member data @ref constr_)
-	 - definition of all created analysis samples (member data @ref samples_)
-	 - values of all objectives for all create analysis samples (member data @ref samplesObjs_)
-	 - values of all constraints for all create analysis samples (member data @ref samplesConstr_)
-	 - information for all constraints values in @ref samplesConstr_ if they are satisfied or broken (member data @ref satisfied_)
-	 - information for all samples in @ref samples_ if they are feasible or unfeasible (member data @ref feasibile_)
-	 - information for all samples in @ref samples_ if they are belong to Pareto front (member data @ref paretoSols_)
-	 - correlation coefficients which define how all parameters in @ref params_ (input) are correlated with all objective in 
-	 @ref objs_ and constraints in @ref constr_ (member data @ref corrCoeff_)
+	 - definition of all parameters (member data `params_`)
+	 - definition of all objectives (member data `objs_`)
+	 - definition of all constraints (member data `constr_`)
+	 - definition of all created analysis samples (member data `samples_`)
+	 - values of all objectives for all create analysis samples (member data `samplesObjs_`)
+	 - values of all constraints for all create analysis samples (member data `samplesConstr_`)
+	 - information for all constraints values in `samplesConstr_` if they are satisfied or broken (member data `satisfied_`)
+	 - information for all samples in `samples_` if they are feasible or unfeasible (member data `feasibile_`)
+	 - information for all samples in `samples_` if they are belong to Pareto front (member data `paretoSols_`)
+	 - correlation coefficients which define how all parameters in `params_` (input) are correlated with all objective in 
+	 `objs_` and constraints in `constr_` (member data `corrCoeff_`)
 
 	 Explicit constructors are not available, but it is possible getting shared pointer to object instances via member functions
 	 @ref create (which is also static) and @ref clone (useful to copy data and use them as backup or inner processes 
@@ -46,7 +46,7 @@ namespace AnalysisGenerator
 
 		/**
 		@brief Returns an analysis sample
-		@details Returns analysis sample whose index is defined by parameter @ref i.
+		@details Returns analysis sample whose index is defined by parameter @p i.
 		@param i: index of required sample
 		@return sample_ptr: shared pointer to required sample.
 		@since 0.1.0.0
@@ -55,7 +55,7 @@ namespace AnalysisGenerator
 
 		/**
 		@brief Returns all objectives values of an analysis sample
-		@details Returns values of all objectives of an analysis sample whose index is defined by parameter @ref i.
+		@details Returns values of all objectives of an analysis sample whose index is defined by parameter @p i.
 		@param i: index of required sample's objectives
 		@return obj_ptr: shared pointer to required objectives values
 		@since 0.1.0.0
@@ -64,7 +64,7 @@ namespace AnalysisGenerator
 
 		/**
 		@brief Returns all constriants values of an analysis sample
-		@details Returns values of all constriants of an analysis sample whose index is defined by parameter @ref i.
+		@details Returns values of all constriants of an analysis sample whose index is defined by parameter @p i.
 		@param i: index of required sample's constraints
 		@return constr_ptr: shared pointer to required constriants values
 		@since 0.1.0.0
@@ -73,8 +73,8 @@ namespace AnalysisGenerator
 
 		/**
 		@brief Get a constraint value of a sample
-		@details Returns a constraint values, identified by parameter @ref indConstr, if a given sample, identified 
-		by parameter @ref indSample
+		@details Returns a constraint values, identified by parameter @p indConstr, if a given sample, identified 
+		by parameter @p indSample
 		@param indSample: index of required sample's constraint value
 		@param indConstr: index of required constraint value
 		@return constrValue: value of constraint
@@ -116,7 +116,7 @@ namespace AnalysisGenerator
 		@brief Adds a double bounded parameter to analysis parameters set
 		@details Adds a parameter to analysis parameters set. This overload defines a double bounded parameter.
 		Joining new parameter is sucessfull only if another parameter with same name	does not exist yet. If it already 
-		exists, joining fails. Information about new parameter are given via input parameters @ref name, @ref lb, @ref ub. 
+		exists, joining fails. Information about new parameter are given via input parameters @p name, @p lb, @p ub. 
 		@param name: name of parameter to be added
 		@param lb: lower bound of parameter to be added
 		@param ub: upper bound of parameter to be added
@@ -130,7 +130,7 @@ namespace AnalysisGenerator
 		@brief Adds a values defined parameter to analysis parameters set
 		@details Adds a parameter to analysis parameters set. This overload defines a parameter with fixed values.
 		Joining new parameter is sucessfull only if another parameter with same name	does not exist yet. If it already
-		exists, joining fails. Information about new parameter are given via input parameters @ref name, @ref values,.
+		exists, joining fails. Information about new parameter are given via input parameters @p name, @p values,.
 		@param name: name of parameter to be added
 		@param values: vector of fixed values of parameter to be added
 		@return addedPara: shared pointer to added parameter. If joining fails, function returns shared	pointer of parameter
@@ -205,8 +205,8 @@ namespace AnalysisGenerator
 
 		/**
 		@brief Set value of a sample's objective
-		@details Set value of a sample's objective. Objective is identified by its name (parameter @ref name). Value is 
-		defined by parameter @ref value. Sample is identified by @ref index
+		@details Set value of a sample's objective. Objective is identified by its name (parameter @p name). Value is 
+		defined by parameter @p value. Sample is identified by @p index
 		param name: name of objective whose value must be set
 		param value: value of objective to be set
 		param index: index of sample show objective must be set
@@ -216,8 +216,8 @@ namespace AnalysisGenerator
 
 		/**
 		@brief Set value of a sample's constraint
-		@details Set value of a sample's constraint. Constraint is identified by its name (parameter @ref name). Value is
-		defined by parameter @ref value. Sample is identified by @ref index
+		@details Set value of a sample's constraint. Constraint is identified by its name (parameter @p name). Value is
+		defined by parameter @p value. Sample is identified by @p index
 		param name: name of constraint whose value must be set
 		param value: value of constraint to be set
 		param index: index of sample show constraint must be set
@@ -340,14 +340,14 @@ namespace AnalysisGenerator
 		SamplesSet samplesConstr_;
 
 		/**
-		For each constraint in @ref samplesConstr_, keeps information if they are satisfied (true) or broken (true)
+		For each constraint in `samplesConstr_`, keeps information if they are satisfied (true) or broken (true)
 		@since 0.1.0.0
 		@sa setConstraintSatisfied setSampleFeasible
 		*/
 		std::vector<std::vector<bool>> satisfied_;
 
 		/**
-		For each sample in @ref samples_, keeps information if they are feasible (i.e. all constraints are satisfied) or 
+		For each sample in `samples_`, keeps information if they are feasible (i.e. all constraints are satisfied) or 
 		unfeasible (i.e. at least one costraint is broken)
 		@since 0.1.0.0
 		@sa setConstraintSatisfied setSampleFeasible
@@ -355,7 +355,7 @@ namespace AnalysisGenerator
 		std::vector<bool> feasibile_;
 
 		/**
-		For each sample in @ref samples_, keeps information if they belong to current Pareto front. Pareto front is evaluated
+		For each sample in `samples_`, keeps information if they belong to current Pareto front. Pareto front is evaluated
 		by member function @ref evalParetoFront
 		@since 0.1.0.0
 		@sa evalParetoFront
@@ -363,7 +363,7 @@ namespace AnalysisGenerator
 		std::vector<bool> paretoSols_;
 
 		/**
-		For each parameter in @ref params_, keeps information of correlation coefficients among parameters and objectives & 
+		For each parameter in `params_`, keeps information of correlation coefficients among parameters and objectives & 
 		constraints. Correlation coefficients are evaluated by member function @ref evalCorrCoeff.
 		@since 0.1.0.0
 		@sa evalCorrCoeff

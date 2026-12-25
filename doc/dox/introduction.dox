@@ -22,7 +22,7 @@ tested yet, but theoretically compilation can be successful if CMake and compile
 @subsection Optipp_minimalCode Minimal code
 
 @subsubsection Optipp_code1 Parameters, objectives and constraints definition
-First of all it is necessary creating an @ref AnalysisParametersBlock containig all parameters, objectives and constraints. Here there is a problem with 
+First of all it is necessary creating an @ref AnalysisGenerator::AnalysisParametersBlock containig all parameters, objectives and constraints. Here there is a problem with 
 three parameters (x,y,z), two objectives (o1, o2) and two constraints (c1,c2). In this example:
 	- \f$x = \{0, 0.11, 0.33, 0.44, 0.77, 0.99, 1\}\f$
 	- \f$-1 \leq y \leq 1\f$
@@ -48,7 +48,7 @@ block->addConstraint("c2", AnalysisConstraint::LB_,1);
 
 @subsubsection Optipp_code2 Objective function definition
 Then it is necessary defining a function or a lambda function devoted to evaluation of objectives and constraints. Such function must take two parameters: 
-reference to @ref AnalysisParametersBlock and index of sample to be evaluated. Such function returns a bool. Return value defines if evaluation ended
+reference to @ref AnalysisGenerator::AnalysisParametersBlock and index of sample to be evaluated. Such function returns a bool. Return value defines if evaluation ended
 succesfully or not.
 @code{.cpp}
 function<bool(shared_ptr<AnalysisParametersBlock>&, int)> objf = [](shared_ptr<AnalysisParametersBlock>& tempBlock, int index)->bool
@@ -68,9 +68,9 @@ function<bool(shared_ptr<AnalysisParametersBlock>&, int)> objf = [](shared_ptr<A
 @endcode
 
 @subsubsection Optipp_code3 DOE samples generator
-Next step is definition of generator of samples. In this example @ref FullFactorial class is used. Each generator is created with @ref AnalysisParametersBlock
-which was defined before and will be associated to current generator. For each @ref Generator there is a set of options. With reference to @ref FullFactorial
-there is an option for each @ref AnalysisParameters with parameters' names themselves. Each option defines how many discretizations there are for each parameter.
+Next step is definition of generator of samples. In this example @ref AnalysisGenerator::FullFactorial class is used. Each generator is created with @ref AnalysisGenerator::AnalysisParametersBlock
+which was defined before and will be associated to current generator. For each @ref AnalysisGenerator::Generator there is a set of options. With reference to @ref AnalysisGenerator::FullFactorial
+there is an option for each @ref AnalysisGenerator::AnalysisParameters with parameters' names themselves. Each option defines how many discretizations there are for each parameter.
 @code{.cpp}
 shared_ptr<Generator> FF_Generator(new FullFactorial(block));
 
@@ -80,8 +80,8 @@ FF_Generator->setOption("z", "6");
 @endcode
 
 @subsubsection Optipp_code4 Model configurator and execution
-Finally it is time to define the model. @ref Model is created with generator, which will transmit @ref AnalysisParametersBlock to model. 
-Than objective function evaluator is defined with @ref Model::setObjf. Finally analysis can be performed with method @ref Model::run(). Last step
+Finally it is time to define the model. @ref AnalysisGenerator::Model is created with generator, which will transmit @ref AnalysisGenerator::AnalysisParametersBlock to model. 
+Than objective function evaluator is defined with @ref AnalysisGenerator::Model::setObjf. Finally analysis can be performed with method @ref AnalysisGenerator::Model::run(). Last step
 is dumping all samples evaluated on text file.
 @code{.cpp}
 Model model(FF_Generator);
