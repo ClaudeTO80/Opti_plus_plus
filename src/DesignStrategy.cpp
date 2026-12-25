@@ -1,8 +1,14 @@
 #include "DesignStrategy.h"
+#include "OptimalDesign.h"
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdint>
+#include <iterator>
+#include <limits>
+#include <numeric>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -195,6 +201,64 @@ namespace AnalysisGenerator
 				return "resolution IV: two-factor interactions are aliased with each other, main effects are clear";
 			return "resolution V or higher: main effects and two-factor interactions are not aliased with each other";
 		}
+
+		/// Message when @p spec has discrete factors, which only optimal designs accept; empty otherwise.
+		std::string continuousOnly(const DesignSpec& spec)
+		{
+			for (const auto& lv : spec.levels)
+				if (!lv.empty())
+					return "discrete factors are supported only by optimal designs";
+			return {};
+		}
+
+		bool isPrime(std::size_t n)
+		{
+			if (n < 2)
+				return false;
+			for (std::size_t d = 2; d * d <= n; ++d)
+				if (n % d == 0)
+					return false;
+			return true;
+		}
+
+		/**
+		 * @brief Paley I conference matrix of order q+1, for a prime q with q = 1 (mod 4).
+		 * @details C = [[0, 1'], [1, Q]], where Q is the Jacobsthal matrix Q_ab = chi(b - a) and chi is the quadratic
+		 *          character mod q. C is symmetric, has a zero diagonal, +-1 elsewhere, and C'C = q I.
+		 */
+		std::vector<std::vector<double>> paleyConference(std::size_t q)
+		{
+			std::vector<int> chi(q, -1);
+			chi[0] = 0;
+			for (std::size_t x = 1; x < q; ++x)
+				chi[(x * x) % q] = 1;
+
+			const std::size_t n = q + 1;
+			std::vector<std::vector<double>> C(n, std::vector<double>(n, 0.0));
+			for (std::size_t j = 1; j < n; ++j)
+			{
+				C[0][j] = 1.0;
+				C[j][0] = 1.0;
+			}
+			for (std::size_t a = 0; a < q; ++a)
+				for (std::size_t b = 0; b < q; ++b)
+					C[a + 1][b + 1] = static_cast<double>(chi[(b + q - a) % q]);
+			return C;
+		}
+
+		/// Plackett-Burman generator rows: the first N-1 entries of the cyclic row, '+' = +1, '-' = -1.
+		struct PlackettBurmanRow
+		{
+			std::size_t runs;
+			const char* generator;
+		};
+
+		constexpr PlackettBurmanRow plackettBurmanTable[] = {
+			{ 8, "+++-+--" },
+			{ 12, "++-+++---+-" },
+			{ 20, "++--++++-+-+----++-" },
+			{ 24, "+++++-+-++--++--+-+----" },
+		};
 	}
 
 	DesignMatrix DesignStrategy::generate(const DesignSpec& spec) const
@@ -249,6 +313,8 @@ namespace AnalysisGenerator
 
 	std::string FractionalFactorial::incompatibility(const DesignSpec& spec) const
 	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
 		if (spec.numFactors() != numFactors())
 			return "designed for " + std::to_string(numFactors()) + " factors, problem has " + std::to_string(spec.numFactors());
 		// Every two-level factorial run sets each factor to one of its bounds.
@@ -287,6 +353,8 @@ namespace AnalysisGenerator
 
 	std::string CentralCompositeFaced::incompatibility(const DesignSpec& spec) const
 	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
 		const std::size_t k = spec.numFactors();
 		if (k < 2)
 			return "needs at least 2 factors";
@@ -314,6 +382,8 @@ namespace AnalysisGenerator
 
 	std::string BoxBehnken::incompatibility(const DesignSpec& spec) const
 	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
 		const std::size_t k = spec.numFactors();
 		if (k < 3)
 			return "needs at least 3 factors";
@@ -335,6 +405,194 @@ namespace AnalysisGenerator
 						row[j] = b;
 						d.coded.push_back(std::move(row));
 					}
+		appendCentre(d.coded, k, spec.centrePoints);
+		return d;
+	}
+
+	std::size_t PlackettBurman::runsFor(std::size_t k)
+	{
+		for (const auto& row : plackettBurmanTable)
+			if (row.runs - 1 >= k)
+				return row.runs;
+		return 0;
+	}
+
+	std::string PlackettBurman::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		const std::size_t k = spec.numFactors();
+		if (k < 1)
+			return "needs at least 1 factor";
+		const std::size_t runs = runsFor(k);
+		if (runs == 0)
+			return "no tabulated Plackett-Burman design has " + std::to_string(k) + " columns (the table goes up to " +
+			       std::to_string(plackettBurmanTable[std::size(plackettBurmanTable) - 1].runs - 1) + ")";
+		// Every run of a Plackett-Burman design sets each factor to +1 or -1.
+		if (!spec.extremeCornersAllowed)
+			return "every run sets all factors to a bound, which is not allowed";
+		return budgetMessage(runs + spec.centrePoints, spec);
+	}
+
+	DesignMatrix PlackettBurman::build(const DesignSpec& spec) const
+	{
+		const std::size_t k = spec.numFactors();
+		const std::size_t runs = runsFor(k);
+		const std::size_t cols = runs - 1;
+
+		const char* generator = nullptr;
+		for (const auto& row : plackettBurmanTable)
+			if (row.runs == runs)
+				generator = row.generator;
+
+		DesignMatrix d;
+		d.resolution = 3;
+		d.coded.reserve(runs + spec.centrePoints);
+		// The N-1 rows are the cyclic shifts of the generator; the last run sets every factor to -1.
+		for (std::size_t r = 0; r < cols; ++r)
+		{
+			std::vector<double> row(k);
+			for (std::size_t j = 0; j < k; ++j)
+				row[j] = generator[(j + r) % cols] == '+' ? 1.0 : -1.0;
+			d.coded.push_back(std::move(row));
+		}
+		d.coded.push_back(std::vector<double>(k, -1.0));
+		appendCentre(d.coded, k, spec.centrePoints);
+		return d;
+	}
+
+	bool DefinitiveScreening::supports(std::size_t k)
+	{
+		if (k < 2)
+			return false;
+		const std::size_t q = k - 1;
+		return isPrime(q) && q % 4 == 1;
+	}
+
+	std::string DefinitiveScreening::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		const std::size_t k = spec.numFactors();
+		if (!supports(k))
+			return "needs k = q+1 factors with q a prime, q = 1 (mod 4), for the Paley I conference matrix; k = " +
+			       std::to_string(k) + " is not supported";
+		// No run sets every factor to a bound: each row of C has one zero entry.
+		return budgetMessage(2 * k + 1 + spec.centrePoints, spec);
+	}
+
+	DesignMatrix DefinitiveScreening::build(const DesignSpec& spec) const
+	{
+		const std::size_t k = spec.numFactors();
+		const auto C = paleyConference(k - 1);
+
+		DesignMatrix d;
+		d.coded.reserve(2 * k + 1 + spec.centrePoints);
+		// Rows: C, its foldover -C, and the centre run. Zeros are written as +0.0, not -0.0.
+		for (const auto& row : C)
+			d.coded.push_back(row);
+		for (const auto& row : C)
+		{
+			std::vector<double> neg(k);
+			for (std::size_t j = 0; j < k; ++j)
+				neg[j] = row[j] == 0.0 ? 0.0 : -row[j];
+			d.coded.push_back(std::move(neg));
+		}
+		appendCentre(d.coded, k, 1 + spec.centrePoints);
+		return d;
+	}
+
+	MaximinLatinHypercube::MaximinLatinHypercube(std::size_t runs, std::uint32_t seed, std::size_t restarts)
+		: runs_(runs), seed_(seed), restarts_(restarts)
+	{
+		if (runs_ < 2)
+			throw std::invalid_argument("MaximinLatinHypercube: needs at least 2 runs");
+		if (restarts_ == 0)
+			throw std::invalid_argument("MaximinLatinHypercube: restarts must be at least 1");
+	}
+
+	double MaximinLatinHypercube::minimumDistance(const std::vector<std::vector<double>>& rows)
+	{
+		if (rows.size() < 2)
+			return 0.0;
+		double best = std::numeric_limits<double>::infinity();
+		for (std::size_t a = 0; a < rows.size(); ++a)
+			for (std::size_t b = a + 1; b < rows.size(); ++b)
+			{
+				double d2 = 0.0;
+				for (std::size_t j = 0; j < rows[a].size(); ++j)
+				{
+					const double diff = rows[a][j] - rows[b][j];
+					d2 += diff * diff;
+				}
+				best = std::min(best, d2);
+			}
+		return std::sqrt(best);
+	}
+
+	std::string MaximinLatinHypercube::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		if (spec.numFactors() < 1)
+			return "needs at least 1 factor";
+		return budgetMessage(runs_ + spec.centrePoints, spec);
+	}
+
+	DesignMatrix MaximinLatinHypercube::build(const DesignSpec& spec) const
+	{
+		// Local search budget per start: swap attempts. Each swap is kept only if it does not reduce the minimum distance.
+		constexpr std::size_t swapsPerStart = 200;
+
+		const std::size_t k = spec.numFactors();
+		const std::size_t n = runs_;
+		std::mt19937 rng(seed_);
+		std::uniform_real_distribution<double> jitter(0.0, 1.0);
+		std::uniform_int_distribution<std::size_t> pickRow(0, n - 1);
+		std::uniform_int_distribution<std::size_t> pickColumn(0, k - 1);
+
+		std::vector<std::vector<double>> best;
+		double bestDistance = -1.0;
+
+		for (std::size_t r = 0; r < restarts_; ++r)
+		{
+			// Random Latin hypercube: each column visits every stratum once, with a uniform jitter inside it.
+			std::vector<std::vector<double>> X(n, std::vector<double>(k, 0.0));
+			std::vector<std::size_t> perm(n);
+			for (std::size_t j = 0; j < k; ++j)
+			{
+				std::iota(perm.begin(), perm.end(), std::size_t(0));
+				std::shuffle(perm.begin(), perm.end(), rng);
+				for (std::size_t i = 0; i < n; ++i)
+					X[i][j] = -1.0 + 2.0 * (static_cast<double>(perm[i]) + jitter(rng)) / static_cast<double>(n);
+			}
+
+			double current = minimumDistance(X);
+			for (std::size_t s = 0; s < swapsPerStart; ++s)
+			{
+				const std::size_t j = pickColumn(rng);
+				const std::size_t a = pickRow(rng);
+				std::size_t b = pickRow(rng);
+				if (a == b)
+					continue;
+				std::swap(X[a][j], X[b][j]);  // Swapping two entries of a column keeps it a permutation of the strata.
+				const double candidate = minimumDistance(X);
+				if (candidate >= current)
+					current = candidate;
+				else
+					std::swap(X[a][j], X[b][j]);
+			}
+
+			if (current > bestDistance)
+			{
+				bestDistance = current;
+				best = X;
+			}
+		}
+
+		DesignMatrix d;
+		d.coded = std::move(best);
+		d.coded.reserve(n + spec.centrePoints);
 		appendCentre(d.coded, k, spec.centrePoints);
 		return d;
 	}
@@ -419,7 +677,15 @@ namespace AnalysisGenerator
 			return std::make_shared<CentralCompositeFaced>();
 		if (name == "box-behnken")
 			return std::make_shared<BoxBehnken>();
+		if (name == "plackett-burman")
+			return std::make_shared<PlackettBurman>();
+		if (name == "definitive-screening")
+			return std::make_shared<DefinitiveScreening>();
+		if (name == "d-optimal")
+			return std::make_shared<OptimalDesign>(OptimalityCriterion::D);
+		if (name == "i-optimal")
+			return std::make_shared<OptimalDesign>(OptimalityCriterion::I);
 		throw std::invalid_argument("unknown design strategy '" + name +
-		                            "'; fractional designs need explicit generators");
+		                            "'; fractional designs need explicit generators, maximin Latin hypercubes need a run count");
 	}
 }
