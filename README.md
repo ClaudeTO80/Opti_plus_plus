@@ -1,16 +1,71 @@
 # Opti++
 ## Introduction
-Opti++ is a framework optimization library fully written in C++. Current version 0.1.0.0 is a preliminary release.  
-Currently there are working methodologies available out-of-the-box: DOE Full Factorial, DOE Latin Hypercube, and NSGA-II (real-coded), with a common `Algorithm` base class (`Explorer`, `Optimizer`/`Nsga2`, `RobustDesignAlgorithm`). Each algorithm has its own validated parameter set derived from `TechniqueParameters`.  
-Optional parallel evaluation uses a thread pool (`-DOPTIPP_WITH_THREADPOOL=ON`, requires C++23 and TK4CPP). Optional distributed evaluation without network uses worker processes (`-DOPTIPP_WITH_PROCESSPOOL=ON`, requires TK4CPP Process): `ProcessPoolExecutor` is installed with `Algorithm::setExecutor()`, and the worker program calls `runWorkerIfRequested()` at the start of `main`. Exchange format: JSON job and result files (see `include/DistributedExecution.h`). Current status, verification results and the roadmap are in [doc/status/README.md](doc/status/README.md) and [doc/status/TODO.md](doc/status/TODO.md).  
-Working examples are available in folder /test.    
-Both code and documentation improvments are planned in short time. Documentation is available at this <a href="https://claudeto80.github.io/Opti_plus_plus/docs/html/index.html" target="_blank"> page </a>. A more generic project's overview is available <a href="https://myprogrammingexperiencecom.wordpress.com/opensource-projects/" target="_blank"> here </a>.<br>
-Please, share any feedback, requirements and issue at myprogrammingexperience@gmail.com
+Opti++ is an optimisation and design-exploration framework written in C++23. Current version 0.1.0.0 is a preliminary release.
+
+Every technique is an `Algorithm`: it takes a `Problem` (decision variables with bounds, objective directions, constraints and an evaluation function) and returns a `Result` (decision vectors, objective values, constraint violations and the Pareto front). The available techniques are:
+
+- **Explorers** (sampling plans): Full Factorial and Latin Hypercube (`Explorer`).
+- **Optimisers**: NSGA-II for real-coded variables (`Nsga2`), AMGA (`Amga`), VAIS (`Vais`), and opt-aiNet for single-objective multimodal problems (`OptAiNet`).
+- **Combinatorial optimisation**: Ant System and Ant Colony System (`AntColony`, `ConstructiveProblem`).
+- **Robust design** (`RobustDesignAlgorithm`).
+
+## Quick start
+A single entry point, `optimize()`, runs any algorithm on a problem:
+
+```cpp
+#include "Optimize.h"
+#include "Optimizer.h"
+
+using namespace AnalysisGenerator;
+
+Problem problem(bounds, { Sense::Minimize, Sense::Minimize }, 0, evaluate);
+
+Nsga2 nsga2;
+nsga2.options.populationSize = 100;
+nsga2.options.generations = 200;
+Result result = optimize(problem, nsga2);
+// result.pareto holds the indices of the non-dominated feasible points.
+```
+
+`optimize()` also accepts an executor (`BatchExecutor`) that evaluates the batches, for example in worker processes with `ProcessPoolExecutor`. The examples in [examples/](examples) show a complete program for each of the two usage patterns (`nsga2_zdt1.cpp`, `explorer_latin_hypercube.cpp`).
+
 ## Compilation
-Currently only source code is released. To create project to be compiled it is possible using CMAake 3.10.0 or later.
-Project creation and compilation was tested on MSWindows only with Visual Studio 2017 and MingW64 8.1.0 Maybe that compilation 
-can work on other operative sistems and with other compilers. However it is required a C++ compiler which supports at least C++23 standard (the library is built as C++23)
+The project is built with CMake 3.10 or later and requires a compiler with C++23 support. Verified so far:
 
-Build options: `OPTIPP_WITH_THREADPOOL`, `OPTIPP_WITH_PROCESSPOOL`, `OPTIPP_ORACLE_TESTS` (all default OFF). The process pool was verified only on Linux with GCC 13.3; it does not build with Clang 18 + libstdc++ 13 (no `std::expected`).
+- GCC 13.3 (Debug and Release), serial and with the thread pool;
+- Clang 18 (Debug), serial.
 
-Third-party references live in `3rdParty/` as git submodules. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` afterwards. `3rdParty/NSGA-II-cpp` is used only as a test oracle (`-DOPTIPP_ORACLE_TESTS=ON`, needs GCC 14+ or Clang 18+ with libc++).
+The process pool was verified only on Linux with GCC 13.3. It does not build with Clang 18 + libstdc++ 13, because `std::expected` is missing there. Windows and MSVC are not verified yet.
+
+Build options (all default OFF unless noted):
+
+| Option | Effect |
+| --- | --- |
+| `OPTIPP_WITH_THREADPOOL` | Parallel evaluation of the batches with a thread pool (TK4CPP::Thread). |
+| `OPTIPP_WITH_PROCESSPOOL` | Distributed evaluation without network, with worker processes (TK4CPP::Process). |
+| `OPTIPP_ORACLE_TESTS` | Builds the NSGA-II-cpp oracle test; needs GCC 14+ or Clang 18+ with libc++. |
+| `OPTIPP_BUILD_EXAMPLES` | Builds the programs in `examples/` (default ON). |
+
+Third-party code lives in `3rdParty/` as git submodules. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` afterwards. The serial build does not need the submodules; the thread pool, the process pool and the oracle test do.
+
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build
+(cd build && ctest)
+```
+
+## Documentation
+The API reference is generated by Doxygen from the headers in `include/` and from the pages in `doc/dox/`. The configuration is `doc/Doxyfile`; output goes to `docs/`.
+
+```sh
+cd doc
+doxygen Doxyfile
+```
+
+The configuration documents only the public interface (`EXTRACT_ALL = NO`) and warns about undocumented symbols, which are kept at zero. Graphs require Graphviz `dot` on the `PATH`. A hosted copy is available [here](https://claudeto80.github.io/Opti_plus_plus/docs/html/index.html).
+
+## Status and roadmap
+Verification results and the open items are in [doc/status/README.md](doc/status/README.md) and [doc/status/TODO.md](doc/status/TODO.md).
+
+## Contact
+Share any feedback, requirement or issue at myprogrammingexperience@gmail.com. A more general project overview is available [here](https://myprogrammingexperiencecom.wordpress.com/opensource-projects/).

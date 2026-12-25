@@ -15,9 +15,9 @@ namespace AnalysisGenerator
 	/**
 	@brief Class representing a parameter used for analysis
 	@details This class represent a single parametr used for analysis. Each parameter has a name 
-	(member @ref name_). Than it is possible to give bounds for parameter's values (members @ref lb_ and @ref ub_)
-	or a set of allowed values (member @ref values_). Last feature of a parameter is being scalar or vectorial 
-	(one dimensional array). Such characteristic is defined via member @ref dim_. It exposes only member methods 
+	(member `name_`). Than it is possible to give bounds for parameter's values (members `lb_` and `ub_`)
+	or a set of allowed values (member `values_`). Last feature of a parameter is being scalar or vectorial 
+	(one dimensional array). Such characteristic is defined via member `dim_`. It exposes only member methods 
 	devoted to information retriving. All constructors and setting method are private and accessible only by class 
 	@ref AnalysisParameter which handles a set of AnalysisParameter instances
 	@since 0.1.0
@@ -26,24 +26,25 @@ namespace AnalysisGenerator
 	{
 	public:
 		
+		/// Meaning of the standard deviation: ABSOLUTE_ (a value) or PERCENTAGE_ (a percentage of the nominal value).
 		enum deviationType {ABSOLUTE_,PERCENTAGE_};
 
 		//int numDiscr() { return numDiscr_; };
 		//void numDiscr(int value) { numDiscr_ = value; };
 		/**
 		@brief Returns if parameter is vectorial or not
-		@details Returns if parameter is vectorial or not. Internally it checks if member @ref dim_ is greater than zero.
+		@details Returns if parameter is vectorial or not. Internally it checks if member `dim_` is greater than zero.
 		If true 1 is returned, 0 otherwise
-		@return ret: 1 if parameter is vectorial (i.e. @ref dim_ is greater than zero), 0 otherwise
+		@return ret: 1 if parameter is vectorial (i.e. `dim_` is greater than zero), 0 otherwise
 		@since 0.1.0
 		*/
 		bool isArray() { return dim_ > 0; }
 		
 		/**
 		@brief Returns if parameter is scalar or not
-		@details Returns if parameter is scalar or not. Internally it checks if member @ref dim_ is equal to zero.
+		@details Returns if parameter is scalar or not. Internally it checks if member `dim_` is equal to zero.
 		If true 1 is returned, 0 otherwise
-		@return ret: 1 if parameter is scalar (i.e. @ref dim_ is equal to zero), 0 otherwise
+		@return ret: 1 if parameter is scalar (i.e. `dim_` is equal to zero), 0 otherwise
 		@since 0.1.0
 		*/
 		bool isScalar() { return dim_ == 0; }
@@ -66,7 +67,7 @@ namespace AnalysisGenerator
 		
 		/**
 		@brief Returns allowed values of parameter
-		@details Returns allowed values of parameter. If size of vector @ref values_ is greater than zero it means that
+		@details Returns allowed values of parameter. If size of vector `values_` is greater than zero it means that
 		parameter has fixed allowed values. In such case lower and upper bounds are neglected
 		@return values: allowed values of parameter
 		@since 0.1.0
@@ -76,7 +77,7 @@ namespace AnalysisGenerator
 		/**
 		@brief Tells whether a value is admissible for this parameter
 		@details Delegates to the bound of the parameter: a ValuesList when the parameter has fixed values,
-		otherwise a DoubleBounded built from @ref lb_ and @ref ub_. Only scalar values are checked.
+		otherwise a DoubleBounded built from `lb_` and `ub_`. Only scalar values are checked.
 		@param value Value to check
 		@return true if value satisfies the bound
 		*/
@@ -112,7 +113,9 @@ namespace AnalysisGenerator
 			deviationType_ = type;
 		}
 
+		/// Standard deviation of the parameter, used by robust design.
 		double stdDeviation() { return stdDeviation_; }
+		/// Meaning of the standard deviation (ABSOLUTE_ or PERCENTAGE_).
 		deviationType stdDeviationType() { return deviationType_; }
 		
 	private:
@@ -144,9 +147,13 @@ namespace AnalysisGenerator
 		deviationType deviationType_{ ABSOLUTE_ };
 	};
 
+	/// @brief Factory of AnalysisParameter objects.
+	/// @details The constructors of AnalysisParameter are private: parameters are created only through this class.
+	/// Invalid arguments give a null pointer.
 	class AnalysisParameterCreator
 	{
 	public:
+		/// Creates a scalar parameter with bounds lb <= value <= ub. Returns null if @p name is empty or lb >= ub.
 		static std::shared_ptr<AnalysisParameter> createParameter(const std::string& name, double lb, double ub)
 		{
 			if (name.empty() || lb >= ub)
@@ -156,6 +163,7 @@ namespace AnalysisGenerator
 				return std::shared_ptr<AnalysisParameter>(new AnalysisParameter(name, lb, ub));
 		}
 				
+		/// Creates a scalar parameter with fixed admissible values. Returns null if @p name or @p values is empty.
 		static std::shared_ptr<AnalysisParameter> createParameter(const std::string& name, const std::vector<double>& values)
 		{
 			if (name.empty() || values.empty())
@@ -164,6 +172,8 @@ namespace AnalysisGenerator
 			return std::shared_ptr<AnalysisParameter>(new AnalysisParameter(name, values));
 		}
 
+		/// Creates an array parameter of @p dim elements with bounds lb <= value <= ub.
+		/// Returns null if @p name is empty, lb >= ub or @p dim is not positive.
 		static std::shared_ptr<AnalysisParameter> createParameter(const std::string& name, double lb, double ub, int dim)
 		{
 			if (name.empty() || lb >= ub || dim <=0)
@@ -172,6 +182,8 @@ namespace AnalysisGenerator
 			return std::shared_ptr<AnalysisParameter>(new AnalysisParameter(name, lb, ub));
 		}
 
+		/// Creates an array parameter of @p dim elements with fixed admissible values.
+		/// Returns null if @p name or @p values is empty or @p dim is not positive.
 		static std::shared_ptr<AnalysisParameter> createParameter(const std::string& name, const std::vector<double>& values, int dim)
 		{
 			if (name.empty() || values.empty() || dim <= 0)
@@ -180,11 +192,13 @@ namespace AnalysisGenerator
 			return std::shared_ptr<AnalysisParameter>(new AnalysisParameter(name, values, dim));
 		}
 
+		/// Creates a copy of @p src.
 		static std::shared_ptr<AnalysisParameter> createParameter(const std::shared_ptr<AnalysisParameter>& src)
 		{
 			return createParameter(src.get());
 		}
 
+		/// Creates a copy of the parameter pointed to by @p src.
 		static std::shared_ptr<AnalysisParameter> createParameter(const AnalysisParameter* src)
 		{
 			AnalysisParameter* param = new AnalysisParameter();
@@ -201,11 +215,13 @@ namespace AnalysisGenerator
 		}
 	};
 
+	/// @brief Ordered set of analysis parameters, addressable by name.
 	class AnalysisParameters
 	{
 	public:
 				
 		AnalysisParameters() {}
+		/// Deep copy of the set: every parameter is copied.
 		AnalysisParameters clone()
 		{
 			AnalysisParameters output;

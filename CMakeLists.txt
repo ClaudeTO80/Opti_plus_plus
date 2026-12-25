@@ -184,3 +184,21 @@ endif()
 	add_executable(testOptAiNet test/test_optainet.cpp)
 	target_link_libraries(testOptAiNet OptiLib)
 	add_test(NAME optainet COMMAND testOptAiNet)
+
+# Single entry point optimize() (test/test_optimize.cpp).
+add_executable(testOptimize test/test_optimize.cpp)
+target_link_libraries(testOptimize OptiLib)
+add_test(NAME optimize COMMAND testOptimize)
+
+# Examples of optimize() in examples/. Built with the library; run as tests when BUILD_TESTING is ON.
+option(OPTIPP_BUILD_EXAMPLES "Build the examples in examples/" ON)
+if (OPTIPP_BUILD_EXAMPLES)
+	add_executable(exampleNsga2Zdt1 examples/nsga2_zdt1.cpp)
+	target_link_libraries(exampleNsga2Zdt1 OptiLib)
+	add_executable(exampleExplorerLatinHypercube examples/explorer_latin_hypercube.cpp)
+	target_link_libraries(exampleExplorerLatinHypercube OptiLib)
+	if(BUILD_TESTING)
+		add_test(NAME example_nsga2_zdt1 COMMAND exampleNsga2Zdt1)
+		add_test(NAME example_explorer_latin_hypercube COMMAND exampleExplorerLatinHypercube)
+	endif()
+endif()

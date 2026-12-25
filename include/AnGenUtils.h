@@ -35,10 +35,13 @@ namespace AnalysisGenerator::Utils
 
 	std::string Stringify(const std::string& value);
 
+	/// @brief Statistical helpers used by the analysis code.
 	class StatisticTools
 	{
 
 	public:
+		/// Pearson correlation coefficient of @p x and @p y.
+		/// Returns -2 if the sizes differ or if the denominator is zero.
 		static double CorrCoeff(std::vector<double> x, std::vector<double> y)
 		{
 			int dim = (int)x.size();
@@ -80,11 +83,13 @@ namespace AnalysisGenerator::Utils
 
 		}
 
+		/// Arithmetic mean of @p x.
 		static double mean(std::vector<double> x)
 		{
 			return std::accumulate(x.begin(), x.end(), 0.0) / x.size();
 		}
 
+		/// Sample variance of @p x (denominator n - 1).
 		static double variance(std::vector<double> x)
 		{
 			double result = 0;
@@ -96,6 +101,7 @@ namespace AnalysisGenerator::Utils
 			return result / (x.size() - 1);
 		}
 
+		/// Sample standard deviation of @p x.
 		static double stdVariance(std::vector<double> x)
 		{
 			return sqrt(variance(x));

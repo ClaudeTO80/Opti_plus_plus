@@ -19,6 +19,7 @@ namespace AnalysisGenerator
 	class AnalysisObjective
 	{
 	public:
+		/// Optimisation direction of an objective: MIN_ (minimise), MAX_ (maximise) or TARGET_ (reach a target value).
 		enum ObjDir {MIN_=-1,MAX_=1,TARGET_=2};
 		/**
 		@brief Returns name of objective
@@ -28,6 +29,7 @@ namespace AnalysisGenerator
 		*/
 		const std::string& name() { return name_; }
 		
+		/// Optimisation direction of the objective (one of ObjDir).
 		ObjDir dir() { return dir_; }
 		
 
@@ -39,26 +41,33 @@ namespace AnalysisGenerator
 		ObjDir dir_{ MIN_ };			/**< Direction of objective. @since 0.1.0*/
 	};
 
+	/// @brief Factory of AnalysisObjective objects.
+	/// @details The constructor of AnalysisObjective is private: objectives are created only through this class.
 	class AnalysisObjectiveCreator
 	{
 	public:
+		/// Creates an objective named @p name with direction @p dir.
 		static std::shared_ptr<AnalysisObjective> createObjective(const std::string& name, AnalysisObjective::ObjDir dir);
+		/// Creates a copy of @p obj, with its name and direction.
 		static std::shared_ptr<AnalysisObjective> createObjective(const std::shared_ptr<AnalysisObjective>& obj)
 		{
 			return createObjective(obj->name(), obj->dir());
 		}
 	};
 
+	/// @brief Ordered set of objectives, addressable by position and by name.
 	class AnalysisObjectives
 	{
 	public:
 				
 		AnalysisObjectives() {}
+		/// Number of objectives in the set.
 		size_t dim() 
 		{	
 			return objsVect_.size();
 		}
 
+		/// Name of the objective at position @p index, or an empty string if @p index is out of range.
 		std::string getName(int index)
 		{
 			
@@ -68,6 +77,7 @@ namespace AnalysisGenerator
 			return get(index)->name();
 		}
 
+		/// Objective at position @p index, or null if @p index is out of range.
 		std::shared_ptr<AnalysisObjective> get(int index)
 		{
 
@@ -77,6 +87,7 @@ namespace AnalysisGenerator
 			return objsVect_[index];
 		}
 
+		/// Position of the objective named @p name, or -1 if there is no such objective.
 		int getIndex(std::string name)
 		{
 			auto temp = pos_.find(name);
@@ -87,8 +98,10 @@ namespace AnalysisGenerator
 			return temp->second;
 		}
 
+		/// All objectives, in insertion order.
 		const std::vector<std::shared_ptr<AnalysisObjective>>& getObjectives() { return objsVect_; }
 		
+		/// Deep copy of the set: every objective is copied.
 		AnalysisObjectives clone()
 		{
 			AnalysisObjectives output;

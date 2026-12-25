@@ -43,6 +43,7 @@ namespace AnalysisGenerator
 	class Explorer : public Algorithm
 	{
 	public:
+		/// Sampling plan. Same type as ExplorerParameters::Method.
 		using Method = ExplorerParameters::Method;
 
 		/**

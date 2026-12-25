@@ -8,14 +8,19 @@
 
 namespace AnalysisGenerator
 {
+	/// @brief Legacy model: couples a generator of samples with an objective function set by the user.
 	class Model
 	{
 
 	public:
 		Model();
+		/// Creates a model with @p generator, working on the block of the generator.
 		Model(std::shared_ptr<Generator>& generator);
+		/// Sets the generator, and the block it works on.
 		void setGenerator(std::shared_ptr<Generator>& generator);
+		/// Sets the parameter block.
 		void setBlock(std::shared_ptr<AnalysisParametersBlock>& block);
+		/// Generates the samples with the generator and evaluates the objective function on each of them.
 		void run();
 
 		/**
@@ -36,8 +41,11 @@ namespace AnalysisGenerator
 		 */
 		Result run(Algorithm& algorithm);
 
+		/// Writes the samples to @p filename. @p opts is a combination of OPTIPP_DUMP_FEAS and OPTIPP_DUMP_PARETO.
 		void dumpSamples(const std::string& filename, int opts);
+		/// Sets the objective function. It receives the block and the index of a sample, and returns true when the sample was evaluated.
 		void setObjf(std::function<bool(std::shared_ptr<AnalysisParametersBlock>&, int)> objf);
+		/// Computes the correlation coefficients (delegates to AnalysisParametersBlock::evalCorrCoeff()).
 		void evalCorrCoeff()
 		{
 			block_->evalCorrCoeff();
@@ -46,6 +54,8 @@ namespace AnalysisGenerator
 		/// Number of worker threads for objective evaluation (1 = serial). Effective only when built with OPTIPP_WITH_THREADPOOL.
 		void setThreads(std::size_t threads) { threads_ = threads ? threads : 1; }
 
+		/// Enables or disables robust design. When enabled, run() evaluates @p numSamples perturbations per point
+		/// and adds the mean and the standard deviation of each objective.
 		void setRobustDesign(bool value, int numSamples)
 		{
 			robustDesign_ = value;

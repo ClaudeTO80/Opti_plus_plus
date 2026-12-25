@@ -56,9 +56,9 @@ Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di d
 
 ## Fase 5 — API e documentazione
 
-30. ⬜ Chiamata unica `optimize(problem, algorithm, executor)` con esempi in `examples/`.
-31. ⬜ Doxygen su tutti i simboli pubblici, senza warning.
-32. ⬜ Aggiornare il `README.md` del repo (oggi descrizione originale, con solo due metodi).
+30. ✅ Chiamata unica `optimize(problem, algorithm, executor)` (`include/Optimize.h`, `src/Optimize.cpp`), con esempi in `examples/` (`nsga2_zdt1.cpp`, `explorer_latin_hypercube.cpp`), compilati e eseguiti da `ctest`. Verificato: `test_optimize` (risultato identico a `run()` bit per bit, executor installato e riusato, parametri non validi senza alcuna valutazione). Non verificato: l'esecuzione con `ProcessPoolExecutor` e con il thread pool, perché i sottomoduli TK4CPP non sono presenti nel clone.
+31. ✅ Doxygen su tutti i simboli pubblici, senza warning. `doc/Doxyfile`: `EXTRACT_ALL = NO`, `../src` rimosso dall'input (la documentazione pubblica viene dagli header), tag obsoleti rimossi, `DOT_PATH` vuoto (ricerca nel `PATH`, prima puntava a un percorso Windows). Verificato: 0 warning con Doxygen 1.9.8, dopo aver documentato i membri pubblici e protetti degli header e corretto i `\ref` non risolvibili in `doc/dox/introduction.dox`.
+32. ✅ `README.md` aggiornato: API `optimize()`, elenco degli algoritmi, opzioni di build (incluso `OPTIPP_BUILD_EXAMPLES`), comandi di build, test e documentazione. Verificato: i comandi del README eseguiti su una copia pulita del repo, con 17/17 test verdi.
 
 ## Fase 6 — Algoritmi (PR #3)
 
