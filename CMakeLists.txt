@@ -159,6 +159,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testVais OptiLib)
 	add_test(NAME vais COMMAND testVais)
 
+	add_executable(testDesignStrategies test/test_design_strategies.cpp)
+	target_link_libraries(testDesignStrategies OptiLib)
+	add_test(NAME design_strategies COMMAND testDesignStrategies)
+
 	if (OPTIPP_WITH_PROCESSPOOL)
 		add_executable(testProcessPool test/test_process_pool.cpp)
 		target_link_libraries(testProcessPool OptiLib)

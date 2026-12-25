@@ -1,7 +1,9 @@
 #pragma once
 #include <cstddef>
 #include <stdexcept>
+#include <memory>
 #include "Algorithm.h"
+#include "DesignStrategy.h"
 #include "TechniqueParameters.h"
 
 namespace AnalysisGenerator
@@ -9,6 +11,8 @@ namespace AnalysisGenerator
 	/**
 	 * @brief Parameters of the Explorer technique.
 	 * @details Selects the sampling plan and its size. Validation requires at least one level or sample.
+	 *          When a design strategy is set, it replaces method and size: the design is built in coded
+	 *          units by the strategy and mapped onto the bounds of the problem.
 	 * @since 0.1.0.0
 	 */
 	class ExplorerParameters : public TechniqueParameters
@@ -25,12 +29,27 @@ namespace AnalysisGenerator
 		 */
 		ExplorerParameters(Method method, std::size_t size) : method(method), size(size) {}
 
-		Method method = Method::FullFactorial;  ///< Sampling plan.
-		std::size_t size = 10;                  ///< Levels per variable (FullFactorial) or number of samples (LatinHypercube).
+		/**
+		 * @param strategy     Design strategy, e.g. from recommend() or byName().
+		 * @param centrePoints Centre runs appended to the design.
+		 */
+		ExplorerParameters(std::shared_ptr<const DesignStrategy> strategy, std::size_t centrePoints = 0)
+			: strategy(std::move(strategy)), centrePoints(centrePoints) {}
+
+		Method method = Method::FullFactorial;  ///< Sampling plan. Ignored when strategy is set.
+		std::size_t size = 10;                  ///< Levels per variable (FullFactorial) or number of samples (LatinHypercube). Ignored when strategy is set.
+
+		/// Design strategy. When set, the design is built by the strategy, and method and size are not used.
+		std::shared_ptr<const DesignStrategy> strategy;
+		/// Centre runs appended to the strategy's design. Ignored without a strategy.
+		std::size_t centrePoints = 0;
+		/// Run budget of the strategy's design, centre points included. 0 means no limit. Ignored without a strategy.
+		/// A design over budget is rejected before any point is evaluated.
+		std::size_t maxRuns = 0;
 
 		void validate() const override
 		{
-			if (size == 0)
+			if (!strategy && size == 0)
 				throw std::invalid_argument("Explorer: size must be at least 1");
 		}
 	};
