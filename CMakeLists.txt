@@ -198,6 +198,11 @@ endif()
 	target_link_libraries(testOptAiNet OptiLib)
 	add_test(NAME optainet COMMAND testOptAiNet)
 
+# Convergence of the optimisers on the closed-form test functions (test/TestFunctions.h).
+add_executable(testBenchmarkFunctions test/test_benchmark_functions.cpp)
+target_link_libraries(testBenchmarkFunctions OptiLib)
+add_test(NAME benchmark_functions COMMAND testBenchmarkFunctions)
+
 # Single entry point optimize() (test/test_optimize.cpp).
 add_executable(testOptimize test/test_optimize.cpp)
 target_link_libraries(testOptimize OptiLib)

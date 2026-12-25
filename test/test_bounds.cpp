@@ -53,6 +53,20 @@ namespace
 	}
 }
 
+namespace AnalysisGenerator
+{
+	// Test-only friend of AnalysisParameter: exposes its private setters to the checks below.
+	struct AnalysisParameterTestAccess
+	{
+		static bool setBounds(AnalysisParameter& p, double lb, double ub) { return p.setBounds(lb, ub); }
+		static bool setValues(AnalysisParameter& p, double lb, double ub, double step) { return p.setValues(lb, ub, step); }
+		static bool setValues(AnalysisParameter& p, double lb, double ub, int numElems) { return p.setValues(lb, ub, numElems); }
+		static bool setValues(AnalysisParameter& p, const std::vector<double>& v) { return p.setValues(v); }
+		static bool appendValues(AnalysisParameter& p, double lb, double ub, double step) { return p.appendValues(lb, ub, step); }
+		static bool appendValues(AnalysisParameter& p, const std::vector<double>& v) { return p.appendValues(v); }
+	};
+}
+
 int main()
 {
 
@@ -177,7 +191,6 @@ int main()
 	}
 
 	// AnalysisParameter: its bound is built on creation and on copy.
-	// The setters (setBounds, setValues, appendValues) are private and are not reachable here.
 	{
 		auto p = AnalysisParameterCreator::createParameter("p", 0.0, 1.0);
 		check(p->isSatisfied(0.0) && p->isSatisfied(1.0), "parameter: bounds inclusive");
@@ -190,6 +203,47 @@ int main()
 		check(copy->isSatisfied(1.0) && !copy->isSatisfied(1.5), "parameter copy keeps the values bound");
 		auto copyB = AnalysisParameterCreator::createParameter(p);
 		check(copyB->isSatisfied(0.5) && !copyB->isSatisfied(2.0), "parameter copy keeps the interval bound");
+	}
+
+	// AnalysisParameter setters: each one must refresh the bound it is checked against.
+	// A rejected call (empty list, zero step count, lb >= ub) must leave the parameter unchanged.
+	{
+		auto p = AnalysisParameterCreator::createParameter("s", 0.0, 1.0);
+		check(AnalysisParameterTestAccess::setValues(*p, 0.0, 1.0, 0.5) && p->isSatisfied(0.5), "setValues step: listed value accepted");
+		check(!p->isSatisfied(0.25) && !p->isSatisfied(1.0), "setValues step: unlisted values and excluded end point rejected");
+
+		check(AnalysisParameterTestAccess::setValues(*p, 0.0, 1.0, 4) && p->isSatisfied(0.75) && !p->isSatisfied(0.6),
+		      "setValues count: four equispaced values");
+		check(!AnalysisParameterTestAccess::setValues(*p, 0.0, 0.0, 0.5) && p->isSatisfied(0.75),
+		      "setValues step: empty range rejected, previous values kept");
+		check(!AnalysisParameterTestAccess::setValues(*p, 0.0, 1.0, 0) && p->isSatisfied(0.75),
+		      "setValues count: zero elements rejected, previous values kept");
+
+		check(!AnalysisParameterTestAccess::setValues(*p, std::vector<double>{}) && p->isSatisfied(0.75),
+		      "setValues list: empty list rejected, previous values kept");
+		check(AnalysisParameterTestAccess::setValues(*p, std::vector<double>{ 2.0, 7.0 }) && p->isSatisfied(7.0) && !p->isSatisfied(0.75),
+		      "setValues list: replaces the values and the bound");
+
+		check(AnalysisParameterTestAccess::appendValues(*p, std::vector<double>{ 9.0 }) && p->isSatisfied(9.0) && p->isSatisfied(2.0),
+		      "appendValues list: adds to the existing values");
+		check(AnalysisParameterTestAccess::appendValues(*p, 10.0, 11.0, 0.5) && p->isSatisfied(10.5) && p->isSatisfied(7.0),
+		      "appendValues step: adds the generated values");
+		check(!AnalysisParameterTestAccess::appendValues(*p, 5.0, 5.0, 0.5) && p->isSatisfied(10.5),
+		      "appendValues step: empty range rejected, values kept");
+		check(!AnalysisParameterTestAccess::appendValues(*p, std::vector<double>{}) && !p->isSatisfied(3.0),
+		      "appendValues list: empty list rejected, values kept");
+
+		check(AnalysisParameterTestAccess::setBounds(*p, 2.0, 3.0) && p->isSatisfied(2.5) && !p->isSatisfied(7.0),
+		      "setBounds: interval replaces the list of values");
+		check(p->lb() == 2.0 && p->ub() == 3.0, "setBounds: lb and ub updated");
+		check(!AnalysisParameterTestAccess::setBounds(*p, 3.0, 3.0) && p->isSatisfied(2.5),
+		      "setBounds: lb == ub rejected, interval kept");
+		check(!AnalysisParameterTestAccess::setBounds(*p, 4.0, 3.0) && p->isSatisfied(2.5),
+		      "setBounds: lb > ub rejected, interval kept");
+
+		// Appending after setBounds starts a list: the interval is no longer the bound.
+		check(AnalysisParameterTestAccess::appendValues(*p, std::vector<double>{ 8.0 }) && p->isSatisfied(8.0) && !p->isSatisfied(2.5),
+		      "appendValues after setBounds: the bound becomes the new list");
 	}
 
 	// Problem: variable bounds and constraint convention g(x) <= 0.

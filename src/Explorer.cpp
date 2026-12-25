@@ -1,6 +1,7 @@
 #include "Explorer.h"
 #include "AnalysisGenerator.h"
 #include <memory>
+#include <random>
 #include <stdexcept>
 #include <string>
 
@@ -27,6 +28,20 @@ namespace AnalysisGenerator
 			spec.maxRuns = options.maxRuns;
 			// generate() throws before any evaluation if the design does not fit the budget.
 			design = toPhysical(options.strategy->generate(spec), spec.bounds);
+		}
+		else if (options.method == Method::RandomSampling)
+		{
+			// Uniform draws from each variable's interval [lb, ub). Same seed, same design.
+			// Finite bounds are checked by ExplorerParameters::validateFor() before this point.
+			std::mt19937 gen(seed());
+			design.assign(options.size, std::vector<double>(problem.numVariables(), 0.0));
+			for (auto& x : design)
+				for (std::size_t i = 0; i < x.size(); ++i)
+				{
+					const auto& b = problem.bounds()[i];
+					std::uniform_real_distribution<double> draw(b.first, b.second);
+					x[i] = draw(gen);
+				}
 		}
 		else
 		{

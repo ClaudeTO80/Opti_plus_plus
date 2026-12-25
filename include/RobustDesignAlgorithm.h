@@ -56,6 +56,10 @@ namespace AnalysisGenerator
 	 *          sigma, clipped to the bounds. The result reports, per point, the mean and the
 	 *          standard deviation of each objective over the perturbations. The Pareto front is
 	 *          computed on the means.
+	 *          A perturbation fails when it is marked failed or has a non-finite objective. A point
+	 *          with at least one failed perturbation is not robust: its violation is +infinity, so it
+	 *          is never in the Pareto front. Mean and spread then use the successful perturbations;
+	 *          with fewer than two successes the mean is the worst value and the spread is +infinity.
 	 */
 	class RobustDesignAlgorithm : public Algorithm
 	{

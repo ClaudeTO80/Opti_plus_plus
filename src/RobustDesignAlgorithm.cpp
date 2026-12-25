@@ -2,11 +2,26 @@
 #include "Pareto.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <random>
 #include <stdexcept>
 
 namespace AnalysisGenerator
 {
+	namespace
+	{
+		/// True when an evaluation produced usable objectives: not failed, and every objective finite.
+		bool isSuccessful(const Evaluation& e)
+		{
+			if (e.failed)
+				return false;
+			for (double v : e.objectives)
+				if (!std::isfinite(v))
+					return false;
+			return true;
+		}
+	}
+
 	RobustDesignAlgorithm::RobustDesignAlgorithm(std::shared_ptr<Algorithm> base, RobustDesignParameters params)
 		: options(std::move(params)), base_(std::move(base))
 	{
@@ -58,29 +73,50 @@ namespace AnalysisGenerator
 
 			auto evals = evaluateBatch(problem, perturbed);
 
-			const std::size_t m = problem.numObjectives();
-			std::vector<double> mean(m, 0.0);
-			std::vector<double> var(m, 0.0);
+			// A perturbation succeeds when it is not failed and all its objectives are finite.
+			// Mean and spread use the successful perturbations only: a failed one carries an infinite
+			// objective, and mixing it in would turn the variance into NaN.
+			std::vector<const Evaluation*> ok;
+			ok.reserve(evals.size());
 			for (const auto& e : evals)
-				for (std::size_t k = 0; k < m; ++k)
-					mean[k] += e.objectives[k];
-			for (auto& v : mean)
-				v /= static_cast<double>(samples);
-			for (const auto& e : evals)
-				for (std::size_t k = 0; k < m; ++k)
-				{
-					const double d = e.objectives[k] - mean[k];
-					var[k] += d * d;
-				}
+				if (isSuccessful(e))
+					ok.push_back(&e);
 
-			std::vector<double> stdev(m);
-			for (std::size_t k = 0; k < m; ++k)
-				stdev[k] = std::sqrt(var[k] / static_cast<double>(samples - 1));
+			const std::size_t m = problem.numObjectives();
+			const std::size_t n = ok.size();
+			std::vector<double> mean(m, 0.0);
+			std::vector<double> stdev(m, 0.0);
+			if (n >= 2)
+			{
+				for (const Evaluation* e : ok)
+					for (std::size_t k = 0; k < m; ++k)
+						mean[k] += e->objectives[k];
+				for (auto& v : mean)
+					v /= static_cast<double>(n);
+				for (const Evaluation* e : ok)
+					for (std::size_t k = 0; k < m; ++k)
+					{
+						const double d = e->objectives[k] - mean[k];
+						stdev[k] += d * d;
+					}
+				for (auto& s : stdev)
+					s = std::sqrt(s / static_cast<double>(n - 1));
+			}
+			else
+			{
+				// Too few successful perturbations to estimate a mean and a spread: report the worst value.
+				mean = failedEvaluation(problem).objectives;
+				stdev.assign(m, std::numeric_limits<double>::infinity());
+			}
+
+			// Robust means feasible under every perturbation: one failed perturbation makes the point
+			// infeasible, so it is never selected into the Pareto front.
+			const bool robust = (n == samples);
 
 			result.x.push_back(nominal.x[idx]);
 			result.f.push_back(mean);
 			result.fStd.push_back(stdev);
-			result.violation.push_back(nominal.violation[idx]);
+			result.violation.push_back(robust ? nominal.violation[idx] : std::numeric_limits<double>::infinity());
 			fMinMean.push_back(toMinimisation(problem, mean));
 		}
 

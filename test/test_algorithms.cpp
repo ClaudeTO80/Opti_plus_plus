@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -96,6 +97,54 @@ static void testExplorerFullFactorial()
 		if (x[0] == 1.0 && x[1] == 1.0)
 			hasCorner = true;
 	CHECK(hasCorner);
+}
+
+// Random sampling: `size` points uniformly inside the box, reproducible from the seed and rejected
+// before any evaluation when a bound is infinite.
+static void testExplorerRandomSampling()
+{
+	Problem p = zdt1(3);
+	Explorer ex(Explorer::Method::RandomSampling, 50);
+	ex.setSeed(11);
+	Result a = ex.run(p);
+	CHECK(a.x.size() == 50);
+	CHECK(a.f.size() == 50);
+	CHECK(!a.pareto.empty());
+	for (const auto& x : a.x)
+	{
+		CHECK(x.size() == 3);
+		for (double v : x)
+			CHECK(v >= 0.0 && v < 1.0);
+	}
+
+	// Same seed, same design; another seed, another design.
+	Explorer again(Explorer::Method::RandomSampling, 50);
+	again.setSeed(11);
+	CHECK(again.run(p).x == a.x);
+	Explorer other(Explorer::Method::RandomSampling, 50);
+	other.setSeed(12);
+	CHECK(other.run(p).x != a.x);
+
+	// Infinite bound: rejected by validateFor, so no point is evaluated.
+	int calls = 0;
+	Problem unbounded({ { 0.0, std::numeric_limits<double>::infinity() } }, { Sense::Minimize }, 0,
+	                  [&calls](const vector<double>& x) {
+	                      ++calls;
+	                      Evaluation e;
+	                      e.objectives = { x[0] };
+	                      return e;
+	                  });
+	bool rejected = false;
+	try
+	{
+		Explorer(Explorer::Method::RandomSampling, 5).run(unbounded);
+	}
+	catch (const invalid_argument&)
+	{
+		rejected = true;
+	}
+	CHECK(rejected);
+	CHECK(calls == 0);
 }
 
 static void testExplorerLatinHypercubeRegression()
@@ -354,6 +403,70 @@ static void testRobustDesign()
 	}
 }
 
+// Failed perturbations: a point with any failed perturbation is infeasible (violation +inf) and is never
+// in the Pareto front; no NaN may appear in the mean or in the spread (regression: inf - inf gave NaN).
+static void testRobustDesignFailedPerturbations()
+{
+	// f1 = x, f2 = 1 - x: the nominal points 0, 0.5 are both non-dominated. x > 0.6 throws, so the
+	// nominal point x = 1 fails and the perturbations of x = 0.5 fail with probability ~0.37 each.
+	auto f = [](const vector<double>& x) {
+		if (x[0] > 0.6)
+			throw runtime_error("model failed");
+		Evaluation e;
+		e.objectives = { x[0], 1.0 - x[0] };
+		return e;
+	};
+	Problem p({ { 0.0, 1.0 } }, { Sense::Minimize, Sense::Minimize }, 0, f);
+	auto base = make_shared<Explorer>(Explorer::Method::FullFactorial, 3);
+	RobustDesignAlgorithm rd(base, { 0.3 }, 30);
+	rd.setSeed(3);
+	Result r = rd.run(p);
+
+	bool sawInfeasible = false;
+	for (size_t i = 0; i < r.x.size(); ++i)
+	{
+		CHECK(r.violation[i] == 0.0 || std::isinf(r.violation[i]));
+		for (double v : r.f[i])
+			CHECK(!std::isnan(v));
+		for (double s : r.fStd[i])
+			CHECK(!std::isnan(s));
+		if (std::isinf(r.violation[i]))
+			sawInfeasible = true;
+		else
+			for (double s : r.fStd[i])
+				CHECK(std::isfinite(s));
+	}
+	CHECK(sawInfeasible);  // the failing scenario really occurs with this seed
+	for (size_t idx : r.pareto)
+		CHECK(r.violation[idx] == 0.0);
+	// The perturbed point x = 0.5 is the one that cannot be made robust.
+	for (size_t i = 0; i < r.x.size(); ++i)
+		if (std::fabs(r.x[i][0] - 0.5) < 1e-12)
+			CHECK(std::isinf(r.violation[i]));
+}
+
+// Every perturbation of every point fails: no finite statistics exist, and the result has no Pareto front.
+static void testRobustDesignAllPerturbationsFail()
+{
+	auto f = [](const vector<double>&) -> Evaluation {
+		throw runtime_error("model always fails");
+	};
+	Problem p({ { 0.0, 1.0 } }, { Sense::Minimize, Sense::Minimize }, 0, f);
+	auto base = make_shared<Explorer>(Explorer::Method::FullFactorial, 3);
+	RobustDesignAlgorithm rd(base, { 0.1 }, 5);
+	Result r = rd.run(p);
+	CHECK(r.x.size() == 3);
+	CHECK(r.pareto.empty());
+	for (size_t i = 0; i < r.x.size(); ++i)
+	{
+		CHECK(std::isinf(r.violation[i]));
+		for (double v : r.f[i])
+			CHECK(std::isinf(v) && v > 0.0);  // worst value of a Minimize objective
+		for (double s : r.fStd[i])
+			CHECK(std::isinf(s) && s > 0.0);
+	}
+}
+
 // Model::run(Algorithm&): the adapter must match a Problem written by hand, including
 // constraints (DB_ in the block, g(x) <= 0 in the Problem) and failed evaluations.
 static void testModelAdapter()
@@ -536,6 +649,7 @@ int main()
 	testProblemValidation();
 	testExplorerFullFactorial();
 	testExplorerLatinHypercubeRegression();
+	testExplorerRandomSampling();
 	testGeneratorRepeatedCall();
 	testSingleLevelContinuous();
 	testNsga2ZDT1();
@@ -549,6 +663,8 @@ int main()
 	testFailedEvaluationSerialVsParallel();
 	testModelFailedEvaluationSerialVsParallel();
 	testRobustDesign();
+	testRobustDesignFailedPerturbations();
+	testRobustDesignAllPerturbationsFail();
 	testModelAdapter();
 
 	if (failures == 0)
