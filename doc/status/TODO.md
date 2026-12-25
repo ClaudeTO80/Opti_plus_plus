@@ -1,6 +1,6 @@
 # Opti++ — TODO
 
-Aggiornato al 2026-12-24. Voci chiuse con ✅ e criterio verificato. Flusso di default: branch dedicato, PR, merge su `master` se la verifica passa.
+Aggiornato al 2026-12-25. Voci chiuse con ✅ e criterio verificato. Flusso di default: branch dedicato, PR, merge su `master` se la verifica passa.
 
 ## Stato dei merge
 
@@ -107,6 +107,23 @@ Fonti: archivio VAIS-0.5.0 (AMGA, ACO, operatori VAIS) e Freschi, Repetto, "Mult
 - ⚠️ Risultato da chiarire: sulla funzione Multi (Eq. 2) l'algoritmo trova 8–16 ottimi con 5 seed, contro i 61 riportati dal paper. Il valore migliore è ≈ 4.2537 in tutti i seed. Cause non ancora isolate: scala della mutazione (normalizzata vs. grandezze fisiche del paper) e criterio di stabilizzazione.
 - ⬜ Algoritmi successivi della famiglia aiNet (dopt-aiNet, m-AINet di Campelo et al. 2006): non implementati. Per m-AINet l'estrazione del PDF non ha restituito le equazioni né i parametri.
 - Verifiche: Debug GCC 13, ctest 14/14; ASan+UBSan su `testOptAiNet` senza report.
+
+## Fase 9 — Strategie DOE (feat/doe-strategies)
+
+Architettura: specifica (`DesignSpec`), strategia senza stato (`DesignStrategy`), mappa coded → fisico (`toPhysical`), selezione (`recommend`, `byName`). `Explorer` accetta una strategia opzionale, con budget `maxRuns` e punti centrali. Le strategie del repo legacy (`FullFactorial`, `LatinHypercube`, `Generator`) restano invariate.
+
+103. ✅ Specifica, interfaccia e mappa coded → fisico (`include/DesignStrategy.h`, `src/DesignStrategy.cpp`). Il punto stella della CCF sta a ±1 (face-centred), quindi nessun run esce dai bound. `toPhysical` rifiuta valori fuori da [−1, 1] e restituisce gli estremi esatti. Verificato: `test_design_strategies`.
+104. ✅ Fattoriale 2^k e frazionato 2^{k-p} con generatori (`FractionalFactorial`). La risoluzione è calcolata dalle parole definienti. Verificato: ortogonalità delle colonne (2^{4-1}, 2^{5-1}, 2^{7-4}_III), risoluzioni III, IV, V su casi noti.
+105. ✅ CCF face-centred e Box–Behnken (`CentralCompositeFaced`, `BoxBehnken`). Conteggi dei run verificati (CCF k=3 con un centrale: 15; Box–Behnken k=3 con tre centrali: 15). Il rifiuto delle specifiche incompatibili (k, budget, angoli non ammessi) nomina la regola violata.
+106. ✅ `recommend(spec)`: per screening e effetti lineari, il frazionato con il budget più alto e risoluzione massima. Generatori per ricerca esaustiva sulle parole base (fino a 2·10⁶ combinazioni, greedy oltre). Verificato: k=6 con budget 16 → 2^{6-2} di risoluzione IV; k=7 con budget 16 → 2^{7-3} di risoluzione IV (calcolato, non copiato da tabelle). Un primo greedy dava III su k=6: corretto dalla ricerca esaustiva.
+107. ✅ `Explorer` con strategia opzionale e budget `maxRuns`. Un progetto oltre budget è rifiutato prima di qualsiasi valutazione. Verificato: budget 14 su un progetto da 15 run → errore e 0 valutazioni; budget 15 → 15 valutazioni.
+108. ⬜ Piano Plackett–Burman (con tabelle o costruzione verificata) e DSD.
+109. ⬜ Strategie discrete e categoriche in `DesignSpec` (oggi solo fattori continui).
+110. ⬜ Modulo di analisi: OLS via QR, effetti, R², lack-of-fit con punti centrali. Prerequisito per dare valore alle strategie di superficie di risposta.
+111. ⬜ D- e I-ottimali (scambio di coordinate, modello e insieme candidato da `DesignSpec`).
+112. ⬜ Maximin sopra LHS; Sobol solo se `TK4CPP` lo fornisce (non verificato).
+113. ⬜ Taguchi (array esterno per il rumore, legato a `RobustDesignAlgorithm`), blocking e split-plot: richiedono fattori di blocco e di difficile cambio in `DesignSpec`.
+114. ⬜ Verifica con Clang 18 e build Release: non eseguita per questa fase.
 
 ## Note aperte
 

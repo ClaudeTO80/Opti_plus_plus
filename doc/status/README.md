@@ -1,6 +1,6 @@
 # Opti++ — README di progetto
 
-Aggiornato al 2026-12-24, dopo il merge di `feat/phase3-process-pool` (esecuzione distribuita senza rete: formato di scambio, worker, pool di processi; in precedenza `feat/technique-parameters`). Descrive cosa esiste, cosa è stato verificato e cosa no.
+Aggiornato al 2026-12-25, dopo l'aggiunta di `feat/doe-strategies` (strategie DOE selezionabili, vedi sotto); in precedenza `feat/phase3-process-pool` (esecuzione distribuita senza rete: formato di scambio, worker, pool di processi; in precedenza `feat/technique-parameters`). Descrive cosa esiste, cosa è stato verificato e cosa no.
 
 ## Obiettivo intermedio
 
@@ -18,7 +18,8 @@ Repository di riferimento:
 ### Opti_plus_plus (libreria)
 
 Componenti esistenti:
-- **DOE**: `FullFactorial`, `LatinHypercube`, `RobustDesignGenerator` (API originale, `Generator` / `DoeGenerator`).
+- **DOE** (API originale): `FullFactorial`, `LatinHypercube`, `RobustDesignGenerator` (`Generator` / `DoeGenerator`).
+- **Strategie DOE** (`feat/doe-strategies`): `DesignSpec` descrive l'esperimento; `DesignStrategy` è l'interfaccia di `FractionalFactorial` (2^{k-p}, risoluzione dalle parole definienti), `CentralCompositeFaced` e `BoxBehnken`. `recommend(spec)` elenca le strategie compatibili con obiettivo, budget e vincoli; `byName()` le sceglie per nome. `toPhysical()` mappa il disegno codificato in [−1, 1] sui bound del problema. `Explorer` accetta una strategia, un budget `maxRuns` e punti centrali. Non ancora: Plackett–Burman, DSD, strategie discrete, analisi dei risultati, D/I-ottimali, Taguchi (vedi TODO, Fase 9).
 - **Modello**: `Model` con `AnalysisParametersBlock`. Valutazione seriale o su thread pool. `Model::run(Algorithm&)` esegue un algoritmo della nuova gerarchia sul problema descritto dal blocco (adattatore `toProblem()`).
 - **Algoritmi** (PR #3): classe base `Algorithm` con `run()` che restituisce `Result` (`x`, `f`, `violation`, `pareto`, `fStd`). `run()` valida i parametri contro il problema e poi chiama `execute()`, implementato dalle derivate. Derivate:
   - `Explorer`: esplorazione con `FullFactorial` o `LatinHypercube` su un `Problem`; parametri in `ExplorerParameters`;

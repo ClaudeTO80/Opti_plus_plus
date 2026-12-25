@@ -17,33 +17,47 @@ namespace AnalysisGenerator
 
 	Result Explorer::execute(const Problem& problem)
 	{
-		// Describe the problem with the parameter block that the generators work on.
-		auto block = AnalysisParametersBlock::create();
-		std::vector<std::string> names;
-		for (std::size_t i = 0; i < problem.numVariables(); ++i)
+		std::vector<std::vector<double>> design;
+		if (options.strategy)
 		{
-			names.push_back("x" + std::to_string(i));
-			block->addParameter(names.back(), problem.bounds()[i].first, problem.bounds()[i].second);
-		}
-
-		std::shared_ptr<Generator> generator;
-		const std::string sizeStr = std::to_string(options.size);
-		if (options.method == Method::FullFactorial)
-		{
-			generator = std::make_shared<FullFactorial>(block);
-			for (const auto& name : names)
-				generator->setOption(name, sizeStr);
+			// Coded design of the strategy, mapped onto the bounds of the problem.
+			DesignSpec spec;
+			spec.bounds = problem.bounds();
+			spec.centrePoints = options.centrePoints;
+			spec.maxRuns = options.maxRuns;
+			// generate() throws before any evaluation if the design does not fit the budget.
+			design = toPhysical(options.strategy->generate(spec), spec.bounds);
 		}
 		else
 		{
-			auto lh = std::make_shared<LatinHypercube>(block);
-			lh->setSeed(seed());
-			lh->setOption("numSamples", sizeStr);
-			generator = lh;
-		}
+			// Describe the problem with the parameter block that the generators work on.
+			auto block = AnalysisParametersBlock::create();
+			std::vector<std::string> names;
+			for (std::size_t i = 0; i < problem.numVariables(); ++i)
+			{
+				names.push_back("x" + std::to_string(i));
+				block->addParameter(names.back(), problem.bounds()[i].first, problem.bounds()[i].second);
+			}
 
-		generator->generate();
-		const auto& design = generator->getMatrix();
+			std::shared_ptr<Generator> generator;
+			const std::string sizeStr = std::to_string(options.size);
+			if (options.method == Method::FullFactorial)
+			{
+				generator = std::make_shared<FullFactorial>(block);
+				for (const auto& name : names)
+					generator->setOption(name, sizeStr);
+			}
+			else
+			{
+				auto lh = std::make_shared<LatinHypercube>(block);
+				lh->setSeed(seed());
+				lh->setOption("numSamples", sizeStr);
+				generator = lh;
+			}
+
+			generator->generate();
+			design = generator->getMatrix();
+		}
 
 		Result result;
 		result.x = design;
