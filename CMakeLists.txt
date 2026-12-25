@@ -147,6 +147,18 @@ if(BUILD_TESTING)
 	target_link_libraries(testDistributedWire OptiLib)
 	add_test(NAME distributed_wire COMMAND testDistributedWire)
 
+	add_executable(testAmga test/test_amga.cpp)
+	target_link_libraries(testAmga OptiLib)
+	add_test(NAME amga COMMAND testAmga)
+
+	add_executable(testAntColony test/test_antcolony.cpp)
+	target_link_libraries(testAntColony OptiLib)
+	add_test(NAME ant_colony COMMAND testAntColony)
+
+	add_executable(testVais test/test_vais.cpp)
+	target_link_libraries(testVais OptiLib)
+	add_test(NAME vais COMMAND testVais)
+
 	if (OPTIPP_WITH_PROCESSPOOL)
 		add_executable(testProcessPool test/test_process_pool.cpp)
 		target_link_libraries(testProcessPool OptiLib)
@@ -168,3 +180,7 @@ if(BUILD_TESTING)
 endif()
 
 #configure_file(version.h.in version.h)
+
+	add_executable(testOptAiNet test/test_optainet.cpp)
+	target_link_libraries(testOptAiNet OptiLib)
+	add_test(NAME optainet COMMAND testOptAiNet)
