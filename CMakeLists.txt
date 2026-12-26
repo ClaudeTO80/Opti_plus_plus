@@ -10,6 +10,7 @@ project(Opti++ VERSION 0.1.0.0)
 set(OPTIPP_CXX_STD 23)
 option(OPTIPP_WITH_THREADPOOL "Evaluate samples in parallel with TK4CPP::Thread" OFF)
 option(OPTIPP_WITH_PROCESSPOOL "Evaluate samples in worker processes with TK4CPP::Process (ProcessPoolExecutor)" OFF)
+option(OPTIPP_WITH_EXTERNAL "Objective functions that write files, run a program and read its text output (library OptiExternal, External.h)" OFF)
 
 include(CTest)
 
@@ -45,6 +46,12 @@ if (OPTIPP_WITH_PERSISTENCE)
 	foreach(mod UTILITY XML JSON DB)
 		set(TK4CPP_BUILD_${mod} ON CACHE BOOL "" FORCE)
 	endforeach()
+endif()
+# External evaluators need the process module (programs), the utility module (TempDirectory, which needs Thread).
+if (OPTIPP_WITH_EXTERNAL)
+	set(TK4CPP_BUILD_THREAD ON CACHE BOOL "" FORCE)
+	set(TK4CPP_BUILD_UTILITY ON CACHE BOOL "" FORCE)
+	set(TK4CPP_BUILD_PROCESS ON CACHE BOOL "" FORCE)
 endif()
 add_subdirectory(3rdParty/TK4CPP)
 
@@ -233,6 +240,21 @@ endif()
 
 # Persistence: JSON, XML and SQLite3 stores of samples, evaluations and Pareto fronts (src/persistence/).
 # A separate library, so that OptiLib itself does not depend on TK4CPP::JSON, XML or DB.
+if (OPTIPP_WITH_EXTERNAL)
+	file(GLOB OptiExternal_src "src/external/*.cpp")
+	add_library(OptiExternal STATIC ${OptiExternal_src})
+	target_include_directories(OptiExternal PUBLIC "include")
+	target_link_libraries(OptiExternal PUBLIC OptiLib TK4CPP::Process TK4CPP::Utility)
+	set_target_properties(OptiExternal PROPERTIES
+		ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+		OUTPUT_NAME "OptiExternal")
+	if(BUILD_TESTING)
+		add_executable(testExternal test/test_external.cpp)
+		target_link_libraries(testExternal OptiExternal)
+		add_test(NAME external COMMAND testExternal)
+	endif()
+endif()
+
 if (OPTIPP_WITH_PERSISTENCE)
 	file(GLOB OptiPersistence_src "src/persistence/*.cpp")
 	add_library(OptiPersistence STATIC ${OptiPersistence_src})
