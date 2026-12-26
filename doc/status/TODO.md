@@ -8,7 +8,7 @@ Aggiornato al 2026-12-26. Voci chiuse con ✅ e criterio verificato. Flusso di d
 - PR #3 → `master` (`a7796a7`): classe base `Algorithm`, `Explorer`, `Nsga2`, `RobustDesignAlgorithm`, sottomoduli in `3rdParty/`, fix del Latin Hypercube e del Full Factorial.
 - `feat/model-algorithm-adapter` → `master`: `Model::run(Algorithm&)`, adattatore `Model` → `Problem`, OptiLib rimosso dai riferimenti.
 - `feat/technique-parameters` → `master`: gerarchia dei parametri delle tecniche (`TechniqueParameters` e derivate), validazione prima dell'esecuzione in `Algorithm::run()`.
-- `feat/nsga2-binary` → `master` (da fare): `Nsga2Binary` con operatori dell'oracolo, selezione `distinctSurvivors`, voce 39.
+- `feat/nsga2-binary` → `master` (PR #21): `Nsga2Binary` con operatori dell'oracolo, selezione `distinctSurvivors`, voce 39.
 - `feat/phase3-process-pool` → `master`: esecuzione distribuita senza rete (`Wire`, `runWorkerIfRequested`, `ProcessPoolExecutor`, `BatchExecutor` / `Algorithm::setExecutor`), voci 24–26.
 
 ## Fase 0 — Libreria Opti_plus_plus
