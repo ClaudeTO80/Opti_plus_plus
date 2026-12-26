@@ -29,23 +29,24 @@ file(WRITE include/version.h
 # Only the modules that are needed are built: Thread for the thread pool, Process for the process pool.
 option(OPTIPP_WITH_PERSISTENCE "Save and resume samples, evaluations and Pareto fronts: JSON, XML (libxml2) and SQLite3 (TK4CPP::DB)" OFF)
 
-if (OPTIPP_WITH_THREADPOOL OR OPTIPP_WITH_PROCESSPOOL OR OPTIPP_WITH_PERSISTENCE)
-	set(TK4CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-	set(TK4CPP_BUILD_DOCS OFF CACHE BOOL "" FORCE)
-	foreach(mod UTILITY XML ZIP LOGGING JSON CSV JWT CRYPTO ENCODE DB SCHEDULER)
-		set(TK4CPP_BUILD_${mod} OFF CACHE BOOL "" FORCE)
+# TK4CPP::Sampling is always built: the Sobol design strategy (DesignStrategy.h) needs it.
+# TK4CPP defaults every module to ON, so the others are switched off here unless an option asks for them.
+set(TK4CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(TK4CPP_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+foreach(mod UTILITY XML ZIP LOGGING JSON CSV JWT CRYPTO ENCODE DB SCHEDULER THREAD PROCESS)
+	set(TK4CPP_BUILD_${mod} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(TK4CPP_BUILD_SAMPLING ON CACHE BOOL "" FORCE)
+set(TK4CPP_BUILD_THREAD ${OPTIPP_WITH_THREADPOOL} CACHE BOOL "" FORCE)
+set(TK4CPP_BUILD_PROCESS ${OPTIPP_WITH_PROCESSPOOL} CACHE BOOL "" FORCE)
+# Utility (needed by XML) depends on Thread, so persistence turns both on.
+if (OPTIPP_WITH_PERSISTENCE)
+	set(TK4CPP_BUILD_THREAD ON CACHE BOOL "" FORCE)
+	foreach(mod UTILITY XML JSON DB)
+		set(TK4CPP_BUILD_${mod} ON CACHE BOOL "" FORCE)
 	endforeach()
-	# Utility (needed by XML) depends on Thread, so persistence turns both on.
-	set(TK4CPP_BUILD_THREAD ${OPTIPP_WITH_THREADPOOL} CACHE BOOL "" FORCE)
-	set(TK4CPP_BUILD_PROCESS ${OPTIPP_WITH_PROCESSPOOL} CACHE BOOL "" FORCE)
-	if (OPTIPP_WITH_PERSISTENCE)
-		set(TK4CPP_BUILD_THREAD ON CACHE BOOL "" FORCE)
-		foreach(mod UTILITY XML JSON DB)
-			set(TK4CPP_BUILD_${mod} ON CACHE BOOL "" FORCE)
-		endforeach()
-	endif()
-	add_subdirectory(3rdParty/TK4CPP)
 endif()
+add_subdirectory(3rdParty/TK4CPP)
 
 # Oracle test: NSGA-II-cpp (3rdParty, C++23 with <print>, GCC >= 14 or Clang >= 18 with libc++).
 option(OPTIPP_ORACLE_TESTS "Build the NSGA-II-cpp oracle test (needs C++23 <print>)" OFF)
@@ -69,6 +70,7 @@ file(GLOB AnalysisLib_src "src/*.cpp")
 #message( ${AnalysisLib_src} )
 #IF(${BUILD_TYPE} MATCHES "Static" OR ${BUILD_TYPE} MATCHES "Both")
 	add_library(OptiLib STATIC ${AnalysisLib_src})
+	target_link_libraries(OptiLib PUBLIC TK4CPP::Sampling)
 
 if (OPTIPP_WITH_THREADPOOL)
 	target_link_libraries(OptiLib PUBLIC TK4CPP::Thread)

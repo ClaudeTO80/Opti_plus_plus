@@ -1,6 +1,8 @@
 #include "DesignStrategy.h"
 #include "OptimalDesign.h"
 
+#include "TK4CPP/Sampling/Sobol.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -597,6 +599,44 @@ namespace AnalysisGenerator
 		return d;
 	}
 
+	SobolSequence::SobolSequence(std::size_t runs) : runs_(runs)
+	{
+		if (runs_ == 0)
+			throw std::invalid_argument("SobolSequence: needs at least 1 run");
+	}
+
+	std::string SobolSequence::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		if (spec.numFactors() < 1)
+			return "needs at least 1 factor";
+		if (spec.numFactors() > TK4CPP::Sampling::Sobol::maxDimension)
+			return "supports at most " + std::to_string(TK4CPP::Sampling::Sobol::maxDimension) + " factors";
+		return budgetMessage(runs_ + spec.centrePoints, spec);
+	}
+
+	DesignMatrix SobolSequence::build(const DesignSpec& spec) const
+	{
+		const std::size_t k = spec.numFactors();
+		// One extra point: the origin, which is dropped below.
+		auto points = TK4CPP::Sampling::Sobol::generate(k, runs_ + 1);
+		if (!points)
+			throw std::runtime_error("SobolSequence: " + points.error().message);
+
+		DesignMatrix d;
+		d.coded.reserve(runs_ + spec.centrePoints);
+		for (std::size_t i = 1; i < points->size(); ++i)
+		{
+			std::vector<double> row((*points)[i].size());
+			for (std::size_t j = 0; j < row.size(); ++j)
+				row[j] = 2.0 * (*points)[i][j] - 1.0;  // [0, 1) -> [-1, 1)
+			d.coded.push_back(std::move(row));
+		}
+		appendCentre(d.coded, k, spec.centrePoints);
+		return d;
+	}
+
 	std::vector<std::vector<double>> toPhysical(const DesignMatrix& design,
 	                                            const std::vector<std::pair<double, double>>& bounds)
 	{
@@ -686,6 +726,6 @@ namespace AnalysisGenerator
 		if (name == "i-optimal")
 			return std::make_shared<OptimalDesign>(OptimalityCriterion::I);
 		throw std::invalid_argument("unknown design strategy '" + name +
-		                            "'; fractional designs need explicit generators, maximin Latin hypercubes need a run count");
+		                            "'; fractional designs need explicit generators, maximin Latin hypercubes and Sobol sequences need a run count");
 	}
 }

@@ -1,4 +1,4 @@
-// Tests of the phase 9 DOE extensions: Plackett-Burman, definitive screening, maximin Latin hypercube,
+// Tests of the phase 9 DOE extensions: Plackett-Burman, definitive screening, maximin Latin hypercube, Sobol sequence,
 // D- and I-optimal designs, and the regression analysis (OLS, coefficient errors, lack of fit).
 // Plain executable: returns 0 when every check passes.
 #include <cmath>
@@ -243,6 +243,47 @@ static void testMaximinLatinHypercube()
 		s.maxRuns = 9;
 		CHECK(throwsInvalid([&] { MaximinLatinHypercube(n).generate(s); }, "budget"));
 	}
+}
+
+// ---------------------------------------------------------------- Sobol sequence
+
+static void testSobolSequence()
+{
+	// Points 1..3 of the 3-dimensional Sobol sequence in [0, 1) are (1/2,1/2,1/2), (3/4,1/4,1/4), (1/4,3/4,3/4).
+	// Coded values are 2u - 1, so they are exact in binary.
+	const DesignMatrix d = SobolSequence(3).generate(specFor(3));
+	CHECK(d.runs() == 3);
+	const Matrix expected = { { 0.0, 0.0, 0.0 }, { 0.5, -0.5, -0.5 }, { -0.5, 0.5, 0.5 } };
+	CHECK(d.coded == expected);
+
+	// Centre points are appended after the sequence runs.
+	DesignSpec withCentre = specFor(3);
+	withCentre.centrePoints = 2;
+	const DesignMatrix c = SobolSequence(3).generate(withCentre);
+	CHECK(c.runs() == 5);
+	CHECK(c.coded[3] == vector<double>(3, 0.0) && c.coded[4] == vector<double>(3, 0.0));
+	CHECK(vector<vector<double>>(c.coded.begin(), c.coded.begin() + 3) == expected);
+
+	// Deterministic and inside the box: 16 points in 5 dimensions, all distinct.
+	const DesignMatrix big = SobolSequence(16).generate(specFor(5));
+	CHECK(big.runs() == 16);
+	CHECK(big.coded == SobolSequence(16).generate(specFor(5)).coded);
+	for (const auto& row : big.coded)
+		for (double x : row)
+			CHECK(x >= -1.0 && x < 1.0);
+	for (std::size_t a = 0; a < big.runs(); ++a)
+		for (std::size_t b = a + 1; b < big.runs(); ++b)
+			CHECK(big.coded[a] != big.coded[b]);
+
+	CHECK(throwsInvalid([] { SobolSequence(0); }, "at least 1 run"));
+	CHECK(throwsInvalid([] { SobolSequence(4).generate(specFor(12)); }, "at most 11 factors"));
+	CHECK(throwsInvalid([] { SobolSequence(4).generate(DesignSpec{}); }, "at least 1 factor"));
+	{
+		DesignSpec s = specFor(3);
+		s.maxRuns = 2;  // 3 runs exceed the budget of 2
+		CHECK(throwsInvalid([&] { SobolSequence(3).generate(s); }, "budget"));
+	}
+	CHECK(throwsInvalid([] { byName("sobol"); }, "Sobol"));
 }
 
 // ---------------------------------------------------------------- optimal designs
@@ -497,6 +538,7 @@ int main()
 	testPlackettBurman();
 	testDefinitiveScreening();
 	testMaximinLatinHypercube();
+	testSobolSequence();
 	testDOptimal();
 	testIOptimal();
 	testModelTermsAndRows();

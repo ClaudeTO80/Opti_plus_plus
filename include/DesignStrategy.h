@@ -228,6 +228,33 @@ namespace AnalysisGenerator
 	};
 
 	/**
+	 * @brief Space-filling design from the first points of a Sobol low-discrepancy sequence.
+	 * @details The points come from TK4CPP::Sampling::Sobol (Joe and Kuo direction numbers, up to 11 factors) and
+	 *          are mapped from [0, 1) to the coded range [-1, 1). The first point of the sequence is the origin,
+	 *          a corner of the box for every factor, so it is skipped. The design is deterministic: it has no seed.
+	 * @note The sequence is not a Latin hypercube: a stratum of one factor may hold several runs and another none.
+	 *       Use MaximinLatinHypercube when every factor must be stratified.
+	 */
+	class SobolSequence : public DesignStrategy
+	{
+	public:
+		/**
+		 * @param runs  Runs of the sequence, centre points excluded. Must be at least 1.
+		 * @throws std::invalid_argument if runs == 0.
+		 */
+		explicit SobolSequence(std::size_t runs);
+
+		std::string name() const override { return "sobol"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+
+	private:
+		std::size_t runs_;
+	};
+
+	/**
 	 * @brief Maps a coded design onto the physical bounds: x = centre + halfRange * coded.
 	 * @throws std::invalid_argument if the number of factors differs from the bounds, or a coded value lies
 	 *         outside [-1, 1] (that point would leave the admissible box).
