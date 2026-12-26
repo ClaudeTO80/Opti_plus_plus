@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <numeric>
+#include <utility>
 #include <vector>
 #include "Algorithm.h"
 #include "Pareto.h"
@@ -79,7 +80,7 @@ namespace AnalysisGenerator
 				if (next.size() + front.size() <= size)
 				{
 					for (std::size_t idx : front)
-						next.push_back(pool[idx]);
+						next.push_back(std::move(pool[idx]));  // each index occurs in one front only
 					continue;
 				}
 
@@ -93,7 +94,7 @@ namespace AnalysisGenerator
 				if (!distinct)
 				{
 					for (std::size_t k = 0; next.size() < size; ++k)
-						next.push_back(pool[front[order[k]]]);
+						next.push_back(std::move(pool[front[order[k]]]));
 					break;
 				}
 
@@ -107,10 +108,10 @@ namespace AnalysisGenerator
 					if (seen)
 						copies.push_back(order[k]);
 					else
-						next.push_back(cand);
+						next.push_back(std::move(pool[front[order[k]]]));
 				}
 				for (std::size_t k = 0; k < copies.size() && next.size() < size; ++k)
-					next.push_back(pool[front[copies[k]]]);
+					next.push_back(std::move(pool[front[copies[k]]]));
 				break;
 			}
 			return next;

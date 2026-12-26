@@ -223,6 +223,10 @@ add_executable(testNsga2Binary test/test_nsga2_binary.cpp)
 target_link_libraries(testNsga2Binary OptiLib)
 add_test(NAME nsga2_binary COMMAND testNsga2Binary)
 
+add_executable(testParetoSort test/test_pareto_sort.cpp)
+target_link_libraries(testParetoSort OptiLib)
+add_test(NAME pareto_sort COMMAND testParetoSort)
+
 add_executable(testOptimize test/test_optimize.cpp)
 target_link_libraries(testOptimize OptiLib)
 add_test(NAME optimize COMMAND testOptimize)

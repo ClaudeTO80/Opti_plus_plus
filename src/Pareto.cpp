@@ -1,11 +1,36 @@
 #include "Pareto.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <numeric>
+#include <stdexcept>
 
 namespace AnalysisGenerator::Pareto
 {
+	namespace
+	{
+		/**
+		 * @brief Dominance in both directions between two feasible points, in one pass.
+		 * @details Equal to pDomQ = dominates(a, b) and qDomP = dominates(b, a). A point dominates
+		 *          the other only if it is never worse in any component and strictly better in one,
+		 *          so the two results cannot both be true; the comparisons are the ones dominates() makes.
+		 */
+		inline void feasiblePairDominance(const double* a, const double* b, std::size_t m,
+		                                  bool& aDomB, bool& bDomA)
+		{
+			bool aLess = false;     // some a[k] < b[k]
+			bool aGreater = false;  // some a[k] > b[k]
+			for (std::size_t k = 0; k < m; ++k)
+			{
+				aLess = aLess || a[k] < b[k];
+				aGreater = aGreater || a[k] > b[k];
+			}
+			aDomB = aLess && !aGreater;
+			bDomA = aGreater && !aLess;
+		}
+	}
+
 	bool dominates(const std::vector<double>& a, const std::vector<double>& b)
 	{
 		bool strictlyBetter = false;
@@ -36,19 +61,41 @@ namespace AnalysisGenerator::Pareto
 		const std::vector<double>& violation)
 	{
 		const std::size_t n = f.size();
+		const std::size_t m = n == 0 ? 0 : f[0].size();
+		for (const auto& row : f)
+			if (row.size() != m)
+				throw std::invalid_argument("Pareto::nonDominatedSort: objective vectors of different sizes");
+
+		// Objectives copied into one contiguous block: the pair loop then touches memory linearly
+		// instead of following one heap pointer per point.
+		std::vector<double> flat(n * m);
+		for (std::size_t p = 0; p < n; ++p)
+			std::copy(f[p].begin(), f[p].end(), flat.begin() + static_cast<std::ptrdiff_t>(p * m));
+
 		std::vector<std::vector<std::size_t>> dominated(n);  // points dominated by p
 		std::vector<std::size_t> dominatedBy(n, 0);          // how many points dominate p
 
-		// Each pair is compared once.
+		// Each pair is compared once. Feasible pairs take a single pass over the objectives that
+		// yields both directions (same result as dominates(), see feasiblePairDominance()).
 		for (std::size_t p = 0; p < n; ++p)
 			for (std::size_t q = p + 1; q < n; ++q)
 			{
-				if (constrainedDominates(f[p], violation[p], f[q], violation[q]))
+				bool pDomQ = false;
+				bool qDomP = false;
+				if (violation[p] == 0.0 && violation[q] == 0.0)
+					feasiblePairDominance(flat.data() + p * m, flat.data() + q * m, m, pDomQ, qDomP);
+				else
+				{
+					pDomQ = constrainedDominates(f[p], violation[p], f[q], violation[q]);
+					qDomP = !pDomQ && constrainedDominates(f[q], violation[q], f[p], violation[p]);
+				}
+
+				if (pDomQ)
 				{
 					dominated[p].push_back(q);
 					++dominatedBy[q];
 				}
-				else if (constrainedDominates(f[q], violation[q], f[p], violation[p]))
+				else if (qDomP)
 				{
 					dominated[q].push_back(p);
 					++dominatedBy[p];
