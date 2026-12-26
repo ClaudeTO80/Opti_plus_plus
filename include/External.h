@@ -4,7 +4,7 @@
  * @brief Objective functions that run an external program per sample (Fase 10 of doc/status/TODO.md).
  * @details makeExternalFunction() builds a Problem::Function that, for each decision vector:
  *          1. creates a private directory for the sample (TK4CPP::Utility::TempDirectory);
- *          2. writes an input file from a text template, replacing {{x<i>}} by the i-th variable;
+ *          2. writes an input file from a text template, replacing {{x&lt;i&gt;}} by the i-th variable;
  *          3. runs the program with TK4CPP::Process in that directory, with a timeout and no shell;
  *          4. reads the output file (format chosen by OutputFormat) and takes the requested objectives and constraints.
  *          Every failure (cannot write, launch error, non-zero exit, timeout, missing or non-finite value) marks
@@ -67,7 +67,7 @@ namespace AnalysisGenerator
 	{
 		std::string executable;                  ///< Program to run, without a shell. Relative names follow TK4CPP::Process rules.
 		std::vector<std::string> arguments;      ///< Arguments; "{workdir}" is replaced by the case directory.
-		std::string inputTemplate;               ///< Text written to inputName; "{{x<i>}}" (i from 0) is replaced by variable i, as %.17g.
+		std::string inputTemplate;               ///< Text written to inputName; "{{x&lt;i&gt;}}" (i from 0) is replaced by variable i, as %.17g.
 		/// Input templates of parallel cases of the same program (e.g. load cases). Empty (default): one run in the
 		/// sample directory, using inputTemplate. Otherwise each entry is a template as above, and case k runs in the
 		/// subdirectory "case<k>" with its own input, output and logs. Cases run concurrently; the first failure stops
@@ -105,6 +105,7 @@ namespace AnalysisGenerator
 	 * @details Resuming a session with a different program would mix results from two simulators without any error,
 	 *          so this must be called before the session is evaluated again.
 	 * @param sessionParameters Parameters of the session (SqliteStore::parameters).
+	 * @param spec Simulator the session must have been created with.
 	 * @throws std::runtime_error if the session has no fingerprint, or its fingerprint differs from @p spec.
 	 */
 	void requireSimulator(const std::map<std::string, std::string>& sessionParameters, const ExternalSimulatorSpec& spec);

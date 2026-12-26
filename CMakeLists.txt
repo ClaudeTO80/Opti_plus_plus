@@ -244,6 +244,18 @@ if (OPTIPP_BUILD_EXAMPLES)
 	endif()
 endif()
 
+# API reference: Doxygen over include/ and doc/dox/, output in docs/. Not part of the default build.
+option(OPTIPP_BUILD_DOCS "Add the optipp_docs target that generates the Doxygen reference" OFF)
+if (OPTIPP_BUILD_DOCS)
+	find_package(Doxygen REQUIRED)
+	# Doxygen resolves the relative paths of Doxyfile from the current directory, so run it from doc/.
+	add_custom_target(optipp_docs
+		COMMAND Doxygen::doxygen ${CMAKE_SOURCE_DIR}/doc/Doxyfile
+		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/doc
+		COMMENT "Generating the Doxygen reference in docs/"
+		VERBATIM)
+endif()
+
 # Persistence: JSON, XML and SQLite3 stores of samples, evaluations and Pareto fronts (src/persistence/).
 # A separate library, so that OptiLib itself does not depend on TK4CPP::JSON, XML or DB.
 if (OPTIPP_WITH_EXTERNAL)

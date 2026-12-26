@@ -5,7 +5,7 @@ Opti++ is an optimisation and design-exploration framework written in C++23. Cur
 Every technique is an `Algorithm`: it takes a `Problem` (decision variables with bounds, objective directions, constraints and an evaluation function) and returns a `Result` (decision vectors, objective values, constraint violations and the Pareto front). The available techniques are:
 
 - **Explorers** (sampling plans): Full Factorial and Latin Hypercube (`Explorer`).
-- **Design strategies** (`DesignStrategy`, coded units in [-1, 1]): two-level fractional factorial, face-centred CCF, Box-Behnken, Plackett-Burman, definitive screening (Paley I only), maximin Latin hypercube, and D- and I-optimal designs (`OptimalDesign`). `analysis` (`DesignAnalysis`): OLS by Householder QR, coefficient standard errors and lack of fit with replicates; no p-values yet.
+- **Design strategies** (`DesignStrategy`, coded units in [-1, 1]): two-level fractional factorial, face-centred CCF, Box-Behnken, Plackett-Burman, definitive screening (Paley I only), maximin Latin hypercube, and D- and I-optimal designs (`OptimalDesign`). `analysis` (`DesignAnalysis`): OLS by Householder QR, coefficient standard errors, two-sided p-values (t test), lack of fit with replicates and ANOVA.
 - **Optimisers**: NSGA-II for real-coded variables (`Nsga2`), binary-coded NSGA-II with bit-flip mutation only (`Nsga2Binary`), AMGA (`Amga`), VAIS (`Vais`), and opt-aiNet for single-objective multimodal problems (`OptAiNet`).
 - **Combinatorial optimisation**: Ant System and Ant Colony System (`AntColony`, `ConstructiveProblem`).
 - **Robust design** (`RobustDesignAlgorithm`).
@@ -31,12 +31,7 @@ Result result = optimize(problem, nsga2);
 `optimize()` also accepts an executor (`BatchExecutor`) that evaluates the batches, for example in worker processes with `ProcessPoolExecutor`. The examples in [examples/](examples) show a complete program for each of the two usage patterns (`nsga2_zdt1.cpp`, `explorer_latin_hypercube.cpp`).
 
 ## Compilation
-The project is built with CMake 3.10 or later and requires a compiler with C++23 support. Verified so far:
-
-- GCC 13.3 (Debug and Release), serial and with the thread pool;
-- Clang 18 (Debug), serial.
-
-The process pool was verified only on Linux with GCC 13.3. It does not build with Clang 18 + libstdc++ 13, because `std::expected` is missing there. Windows and MSVC are not verified yet.
+The project is built with CMake 3.10 or later and requires a compiler with C++23 support. The CI builds it with GCC 13 and with Clang 20 on libstdc++ 14. Verified locally: GCC 13.3, Debug, serial build, 22 of 22 tests passing. Clang 18 on libstdc++ 13 does not build, because `std::expected` is missing and the Sobol design of TK4CPP::Sampling needs it. Windows and MSVC are not verified yet.
 
 Build options (all default OFF unless noted):
 
@@ -44,10 +39,13 @@ Build options (all default OFF unless noted):
 | --- | --- |
 | `OPTIPP_WITH_THREADPOOL` | Parallel evaluation of the batches with a thread pool (TK4CPP::Thread). |
 | `OPTIPP_WITH_PROCESSPOOL` | Distributed evaluation without network, with worker processes (TK4CPP::Process). |
+| `OPTIPP_WITH_EXTERNAL` | Objective functions that run an external program per sample (library `OptiExternal`). |
+| `OPTIPP_WITH_PERSISTENCE` | Saves and resumes samples and Pareto fronts (library `OptiPersistence`). |
 | `OPTIPP_ORACLE_TESTS` | Builds the NSGA-II-cpp oracle test; needs GCC 14+ or Clang 18+ with libc++. |
 | `OPTIPP_BUILD_EXAMPLES` | Builds the programs in `examples/` (default ON). |
+| `OPTIPP_BUILD_DOCS` | Adds the `optipp_docs` target, which generates the Doxygen reference (needs Doxygen). |
 
-Third-party code lives in `3rdParty/` as git submodules. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` afterwards. The serial build does not need the submodules; the thread pool, the process pool and the oracle test do.
+Third-party code lives in `3rdParty/` as git submodules. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` afterwards. CMake always reads `3rdParty/TK4CPP`, so the submodule is needed for every build, not only for the thread pool and the process pool: without it the configuration stops with "does not contain a CMakeLists.txt file".
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON
@@ -63,7 +61,7 @@ cd doc
 doxygen Doxyfile
 ```
 
-The configuration documents only the public interface (`EXTRACT_ALL = NO`) and warns about undocumented symbols, which are kept at zero. Graphs require Graphviz `dot` on the `PATH`. A hosted copy is available [here](https://claudeto80.github.io/Opti_plus_plus/docs/html/index.html).
+Or, after configuring with `-DOPTIPP_BUILD_DOCS=ON`, run `cmake --build build --target optipp_docs`. The configuration documents only the public interface (`EXTRACT_ALL = NO`) and warns about undocumented symbols. Verified with Doxygen 1.9.8: zero warnings. The optional features (`OPTIPP_WITH_*`) are predefined, so their classes are documented too. Graphs require Graphviz `dot` on the `PATH`. A hosted copy is available [here](https://claudeto80.github.io/Opti_plus_plus/docs/html/index.html).
 
 ## Status and roadmap
 Verification results and the open items are in [doc/status/README.md](doc/status/README.md) and [doc/status/TODO.md](doc/status/TODO.md).

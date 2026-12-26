@@ -145,6 +145,8 @@ namespace AnalysisGenerator
 			 * @brief Evaluates the pending samples of session @p id with @p problem.
 			 * @details Points are evaluated with evaluateOrFail(), so a point that throws is stored as failed.
 			 *          Whenever no sample is pending at the end of the call, the Pareto front is recomputed and stored.
+			 * @param id Session to evaluate.
+			 * @param problem Problem of the session: it must be the one stored with it.
 			 * @param maxPoints Upper bound on the number of samples evaluated by this call.
 			 * @param batchSize Number of samples per transaction.
 			 * @return Number of samples evaluated by this call.

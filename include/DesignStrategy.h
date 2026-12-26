@@ -48,6 +48,7 @@ namespace AnalysisGenerator
 		/// Coded levels of every continuous factor in the candidate set of optimal designs.
 		std::vector<double> candidateLevels{ -1.0, 0.0, 1.0 };
 
+		/// Number of factors, that is the number of entries of bounds.
 		std::size_t numFactors() const { return bounds.size(); }
 	};
 
@@ -62,6 +63,7 @@ namespace AnalysisGenerator
 		/// split-plot design (whole plots numbered from 0 in run order). Empty when the design has no grouping.
 		std::vector<std::size_t> group;
 
+		/// Number of runs, that is the number of rows of coded.
 		std::size_t runs() const { return coded.size(); }
 	};
 
@@ -299,6 +301,7 @@ namespace AnalysisGenerator
 			L12
 		};
 
+		/// Builds the standard orthogonal array selected by @p table.
 		explicit TaguchiArray(Table table);
 
 		std::string name() const override;
