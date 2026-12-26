@@ -10,6 +10,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
+#include <mutex>
+#include <stop_token>
+#include <thread>
 #include <fstream>
 #include <limits>
 #include <map>
@@ -186,6 +190,82 @@ namespace
 	}
 }
 
+namespace
+{
+	/// Outcome of one case: values (objectives then constraints) or the reason of the failure.
+	struct CaseOutcome
+	{
+		bool ok = false;
+		bool cancelled = false;   ///< Stopped because another case failed.
+		std::vector<double> values;
+		std::string error;
+	};
+
+	/// Runs the program once in @p caseDir with input built from @p inputTemplate and @p x.
+	CaseOutcome runCase(const ExternalSimulatorSpec& spec, const std::filesystem::path& caseDir,
+	                    const std::string& inputTemplate, const std::vector<double>& x,
+	                    const std::vector<std::string>& keys, std::stop_token stop)
+	{
+		CaseOutcome out;
+		// 1. Input file from the template. Opening and closing are both checked: a flush error shows at close.
+		std::string input = inputTemplate;
+		for (std::size_t i = 0; i < x.size(); ++i)
+			replaceAll(input, "{{x" + std::to_string(i) + "}}", formatReal(x[i]));
+		{
+			std::ofstream in(caseDir / spec.inputName, std::ios::binary);
+			in << input;
+			in.close();
+			if (!in) { out.error = "cannot write " + spec.inputName; return out; }
+		}
+
+		// 2. Program run in the case directory, output redirected to files there. A stop request kills the program.
+		std::vector<std::string> args = spec.arguments;
+		const std::string workdir = caseDir.string();
+		for (auto& a : args) replaceAll(a, "{workdir}", workdir);
+		TK4CPP::Process::Options opt;
+		opt.working_directory = workdir;
+		opt.stdout_filepath = (caseDir / "stdout.log").string();
+		opt.stderr_filepath = (caseDir / "stderr.log").string();
+		opt.cancel = stop;
+		const auto run = TK4CPP::Process::Process::run_sync(spec.executable, args, spec.timeout, opt);
+		if (!run) { out.error = "cannot start program: " + run.error().message; return out; }
+		if (run->cancelled) { out.cancelled = true; out.error = "cancelled"; return out; }
+		if (run->timed_out) { out.error = "timeout"; return out; }
+		if (!run->success()) { out.error = "program did not exit with status 0"; return out; }
+
+		// 3. Results from the output file.
+		std::ifstream in(caseDir / spec.outputName, std::ios::binary);
+		if (!in) { out.error = "missing output " + spec.outputName; return out; }
+		std::stringstream buf;
+		buf << in.rdbuf();
+		if (!parseOutput(spec.outputFormat, buf.str(), keys, out.values, out.error)) return out;
+		out.ok = true;
+		return out;
+	}
+
+	/// Combines the objectives of the cases (Aggregation) and the constraints (Max) into one Evaluation.
+	Evaluation combine(const std::vector<std::vector<double>>& perCase, std::size_t nObj, std::size_t nCon,
+	                   Aggregation how)
+	{
+		Evaluation e;
+		const double n = static_cast<double>(perCase.size());
+		for (std::size_t j = 0; j < nObj; ++j) {
+			double acc = how == Aggregation::Max ? -std::numeric_limits<double>::infinity() : 0.0;
+			for (const auto& v : perCase) {
+				if (how == Aggregation::Max) acc = std::max(acc, v[j]);
+				else acc += v[j];
+			}
+			e.objectives.push_back(how == Aggregation::Mean ? acc / n : acc);
+		}
+		for (std::size_t j = 0; j < nCon; ++j) {
+			double acc = -std::numeric_limits<double>::infinity();
+			for (const auto& v : perCase) acc = std::max(acc, v[nObj + j]);
+			e.constraints.push_back(acc);
+		}
+		return e;
+	}
+}
+
 Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 {
 	const std::size_t nObj = spec.objectiveKeys.size();
@@ -208,58 +288,55 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 		const std::string workdir = dir.path().string();
 		const bool keep = spec.keepFailedDirectories;
 
-		// 1. Input file from the template. Opening and closing are both checked: a flush error shows at close.
-		std::string input = spec.inputTemplate;
-		for (std::size_t i = 0; i < x.size(); ++i)
-			replaceAll(input, "{{x" + std::to_string(i) + "}}", formatReal(x[i]));
-		{
-			std::ofstream out(dir.path() / spec.inputName, std::ios::binary);
-			out << input;
-			out.close();
-			if (!out) { if (keep) dir.keep(); return fail("cannot write " + spec.inputName, workdir); }
-		}
-
-		// 2. Program run in the sample directory, with its output redirected to files there.
-		std::vector<std::string> args = spec.arguments;
-		for (auto& a : args) replaceAll(a, "{workdir}", workdir);
-		TK4CPP::Process::Options opt;
-		opt.working_directory = workdir;
-		opt.stdout_filepath = (dir.path() / "stdout.log").string();
-		opt.stderr_filepath = (dir.path() / "stderr.log").string();
-		const auto run = TK4CPP::Process::Process::run_sync(spec.executable, args, spec.timeout, opt);
-		if (!run) {
-			if (keep) dir.keep();
-			return fail("cannot start program: " + run.error().message, workdir);
-		}
-		if (run->timed_out) {
-			if (keep) dir.keep();
-			return fail("timeout", workdir);
-		}
-		if (!run->success()) {
-			if (keep) dir.keep();
-			return fail("program did not exit with status 0", workdir);
-		}
-
-		// 3. Results from the output file.
-		std::ifstream in(dir.path() / spec.outputName, std::ios::binary);
-		if (!in) {
-			if (keep) dir.keep();
-			return fail("missing output " + spec.outputName, workdir);
-		}
-		std::stringstream buf;
-		buf << in.rdbuf();
 		std::vector<std::string> keys = spec.objectiveKeys;
 		keys.insert(keys.end(), spec.constraintKeys.begin(), spec.constraintKeys.end());
-		std::vector<double> values;
-		std::string error;
-		if (!parseOutput(spec.outputFormat, buf.str(), keys, values, error)) {
-			if (keep) dir.keep();
-			return fail(error, workdir);
+
+		// One job per case; without caseTemplates, a single job runs in the sample directory itself.
+		const std::size_t nCases = spec.caseTemplates.empty() ? 1 : spec.caseTemplates.size();
+		std::vector<std::filesystem::path> caseDirs(nCases, dir.path());
+		if (!spec.caseTemplates.empty()) {
+			for (std::size_t k = 0; k < nCases; ++k) {
+				caseDirs[k] = dir.path() / ("case" + std::to_string(k));
+				std::error_code ec;
+				std::filesystem::create_directories(caseDirs[k], ec);
+				if (ec) {
+					if (keep) dir.keep();
+					return fail("cannot create case directory: " + ec.message(), workdir);
+				}
+			}
 		}
-		Evaluation e;
-		e.objectives.assign(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(nObj));
-		e.constraints.assign(values.begin() + static_cast<std::ptrdiff_t>(nObj), values.end());
-		return e;   // the directory is removed here, unless it was kept above
+		auto templateOf = [&](std::size_t k) -> const std::string& {
+			return spec.caseTemplates.empty() ? spec.inputTemplate : spec.caseTemplates[k];
+		};
+
+		// Cases run concurrently. The first failure requests a stop, which kills the programs still running.
+		std::stop_source stopAll;
+		std::mutex mtx;
+		std::string firstError;
+		std::vector<CaseOutcome> outcomes(nCases);
+		{
+			std::vector<std::jthread> threads;
+			threads.reserve(nCases);
+			for (std::size_t k = 0; k < nCases; ++k) {
+				threads.emplace_back([&, k] {
+					outcomes[k] = runCase(spec, caseDirs[k], templateOf(k), x, keys, stopAll.get_token());
+					if (!outcomes[k].ok && !outcomes[k].cancelled) {
+						std::lock_guard lock(mtx);
+						if (firstError.empty()) firstError = outcomes[k].error;
+						stopAll.request_stop();
+					}
+				});
+			}
+		} // jthreads join here
+
+		if (!firstError.empty()) {
+			if (keep) dir.keep();
+			return fail(firstError, workdir);
+		}
+		std::vector<std::vector<double>> perCase;
+		perCase.reserve(nCases);
+		for (auto& o : outcomes) perCase.push_back(std::move(o.values));
+		return combine(perCase, nObj, nCon, spec.aggregation); // the directory is removed here, unless kept above
 	};
 }
 

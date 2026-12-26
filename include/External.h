@@ -34,12 +34,26 @@ namespace AnalysisGenerator
 		Json      ///< One JSON object whose members are finite numbers (see parseJsonText).
 	};
 
+	/// How the objectives of several cases of one sample are combined (constraints always use Max).
+	enum class Aggregation
+	{
+		Mean, ///< Arithmetic mean over the cases.
+		Sum,  ///< Sum over the cases.
+		Max   ///< Largest value over the cases.
+	};
+
 	/// Description of the external program that evaluates one sample.
 	struct ExternalSimulatorSpec
 	{
 		std::string executable;                  ///< Program to run, without a shell. Relative names follow TK4CPP::Process rules.
-		std::vector<std::string> arguments;      ///< Arguments; "{workdir}" is replaced by the sample directory.
+		std::vector<std::string> arguments;      ///< Arguments; "{workdir}" is replaced by the case directory.
 		std::string inputTemplate;               ///< Text written to inputName; "{{x<i>}}" (i from 0) is replaced by variable i, as %.17g.
+		/// Input templates of parallel cases of the same program (e.g. load cases). Empty (default): one run in the
+		/// sample directory, using inputTemplate. Otherwise each entry is a template as above, and case k runs in the
+		/// subdirectory "case<k>" with its own input, output and logs. Cases run concurrently; the first failure stops
+		/// the others (their programs are killed) and marks the sample as failed. inputTemplate is then not used.
+		std::vector<std::string> caseTemplates;
+		Aggregation aggregation = Aggregation::Mean; ///< How objectives are combined over the cases.
 		std::string inputName = "input.txt";     ///< Input file name inside the sample directory.
 		std::string outputName = "output.txt";   ///< File written by the program, inside the sample directory.
 		OutputFormat outputFormat = OutputFormat::KeyValue; ///< How outputName is parsed.

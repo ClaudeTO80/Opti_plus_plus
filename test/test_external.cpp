@@ -41,6 +41,41 @@ static ExternalSimulatorSpec analyticSpec()
     return s;
 }
 
+static void testCases()
+{
+    // Two identical cases: Sum, Mean and Max of the objectives must be 2x, 1x and 1x the single-case value;
+    // constraints always use Max.
+    const Evaluation single = makeExternalFunction(analyticSpec())({0.3, 0.6});
+    auto twoCases = [](Aggregation how) {
+        ExternalSimulatorSpec s = analyticSpec();
+        s.caseTemplates = {"x0={{x0}}\nx1={{x1}}\n", "x0={{x0}}\nx1={{x1}}\n"};
+        s.aggregation = how;
+        return makeExternalFunction(s)({0.3, 0.6});
+    };
+    const Evaluation sum = twoCases(Aggregation::Sum), mean = twoCases(Aggregation::Mean), mx = twoCases(Aggregation::Max);
+    CHECK(!sum.failed && !mean.failed && !mx.failed);
+    for (std::size_t j = 0; j < 2 && !sum.failed; ++j) {
+        CHECK(std::fabs(sum.objectives[j] - 2 * single.objectives[j]) < 1e-12);
+        CHECK(std::fabs(mean.objectives[j] - single.objectives[j]) < 1e-12);
+        CHECK(std::fabs(mx.objectives[j] - single.objectives[j]) < 1e-12);
+    }
+    CHECK(std::fabs(mx.constraints[0] - single.constraints[0]) < 1e-12);
+
+    // Case 0 fails at once (exit 3); case 1 would sleep 30 s. The failure must stop case 1 well before that.
+    ExternalSimulatorSpec bad = analyticSpec();
+    bad.arguments = {"-c", "if grep -q fail=1 input.txt; then exit 3; fi; sleep 30; " + std::string(kAwk)};
+    bad.caseTemplates = {"fail=1\nx0={{x0}}\nx1={{x1}}\n", "x0={{x0}}\nx1={{x1}}\n"};
+    bad.keepFailedDirectories = false;
+    std::string reason;
+    bad.onFailure = [&](const std::string& why) { reason = why; };
+    const auto t0 = std::chrono::steady_clock::now();
+    const Evaluation e = makeExternalFunction(bad)({0.3, 0.6});
+    const auto secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    CHECK(e.failed);
+    CHECK(secs < 10.0);
+    CHECK(reason.find("did not exit with status 0") != std::string::npos);
+}
+
 static void testParsing()
 {
     std::vector<double> v;
@@ -289,6 +324,7 @@ int main()
     testConcurrentSamples();
     testFailureModes();
     testWriteFailures();
+    testCases();
     std::printf("%s: %d failed checks\n", failures ? "FAILED" : "OK", failures);
     return failures ? 1 : 0;
 }
