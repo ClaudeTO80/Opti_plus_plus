@@ -1,4 +1,5 @@
 #include "Optimizer.h"
+#include "NsgaCommon.h"
 #include "Pareto.h"
 #include <algorithm>
 #include <cmath>
@@ -10,82 +11,10 @@ namespace AnalysisGenerator
 {
 	namespace
 	{
-		/// One member of the population together with its ranking data.
-		struct Member
-		{
-			std::vector<double> x;        ///< Decision vector.
-			std::vector<double> f;        ///< Objectives, user sense.
-			std::vector<double> fMin;     ///< Objectives, minimisation sense.
-			double violation = 0.0;       ///< Total constraint violation.
-			std::size_t rank = 0;         ///< Front index (0 = best).
-			double crowding = 0.0;        ///< Crowding distance inside its front.
-		};
-
-		Member makeMember(const Problem& problem, std::vector<double> x, const Evaluation& e)
-		{
-			Member m;
-			m.x = std::move(x);
-			m.f = e.objectives;
-			m.fMin = Algorithm::toMinimisation(problem, e.objectives);
-			m.violation = violationOf(e);
-			return m;
-		}
-
-		/// Assigns rank and crowding distance to every member and returns the fronts.
-		std::vector<std::vector<std::size_t>> rankAndCrowd(std::vector<Member>& pop)
-		{
-			std::vector<std::vector<double>> f;
-			std::vector<double> viol;
-			f.reserve(pop.size());
-			viol.reserve(pop.size());
-			for (const auto& m : pop)
-			{
-				f.push_back(m.fMin);
-				viol.push_back(m.violation);
-			}
-
-			auto fronts = Pareto::nonDominatedSort(f, viol);
-			for (std::size_t r = 0; r < fronts.size(); ++r)
-			{
-				auto dist = Pareto::crowdingDistance(f, fronts[r]);
-				for (std::size_t k = 0; k < fronts[r].size(); ++k)
-				{
-					pop[fronts[r][k]].rank = r;
-					pop[fronts[r][k]].crowding = dist[k];
-				}
-			}
-			return fronts;
-		}
-
-		/// Environmental selection: keeps the best @p size members of @p pool (NSGA-II).
-		std::vector<Member> selectNext(std::vector<Member>& pool, std::size_t size)
-		{
-			auto fronts = rankAndCrowd(pool);
-
-			std::vector<Member> next;
-			next.reserve(size);
-			for (const auto& front : fronts)
-			{
-				if (next.size() + front.size() <= size)
-				{
-					for (std::size_t idx : front)
-						next.push_back(pool[idx]);
-					continue;
-				}
-
-				// Last front that fits partially: prefer the least crowded members.
-				std::vector<std::size_t> order(front.size());
-				std::iota(order.begin(), order.end(), 0);
-				std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b)
-				{
-					return pool[front[a]].crowding > pool[front[b]].crowding;
-				});
-				for (std::size_t k = 0; next.size() < size; ++k)
-					next.push_back(pool[front[order[k]]]);
-				break;
-			}
-			return next;
-		}
+		using nsga::Member;
+		using nsga::makeMember;
+		using nsga::rankAndCrowd;
+		using nsga::selectNext;
 
 		/// Binary tournament on (rank, crowding distance).
 		std::size_t tournament(const std::vector<Member>& pop, std::mt19937& gen)
