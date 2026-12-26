@@ -1,9 +1,10 @@
 /**
  * @file External.cpp
- * @brief Implementation of makeExternalFunction() and parseKeyValueText() (see External.h).
+ * @brief Implementation of makeExternalFunction() and the output parsers (see External.h).
  */
 #include "External.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -11,10 +12,12 @@
 #include <exception>
 #include <fstream>
 #include <limits>
+#include <map>
 #include <optional>
 #include <set>
 #include <sstream>
 
+#include "TK4CPP/JSON/Json.h"
 #include "TK4CPP/Process.hpp"
 #include "TK4CPP/Utility/TempDirectory.hpp"
 
@@ -42,6 +45,34 @@ namespace
 		char buf[32];
 		std::snprintf(buf, sizeof buf, "%.17g", v);
 		return buf;
+	}
+
+	/// Converts @p s to a finite double. On failure sets @p error, naming @p key, and returns false.
+	bool parseFiniteNumber(const std::string& s, const std::string& key, double& out, std::string& error)
+	{
+		errno = 0;
+		char* end = nullptr;
+		const double v = std::strtod(s.c_str(), &end);
+		if (end == s.c_str() || *end != '\0' || errno == ERANGE || !std::isfinite(v)) {
+			error = "value of " + key + " is not a finite number: " + s;
+			return false;
+		}
+		out = v;
+		return true;
+	}
+
+	/// Splits one CSV line at each ',' and trims every field.
+	std::vector<std::string> splitCsvLine(const std::string& line)
+	{
+		std::vector<std::string> fields;
+		std::size_t start = 0;
+		for (;;) {
+			const auto comma = line.find(',', start);
+			fields.push_back(trim(line.substr(start, comma == std::string::npos ? std::string::npos : comma - start)));
+			if (comma == std::string::npos) break;
+			start = comma + 1;
+		}
+		return fields;
 	}
 
 	/// Result of one run, reported to the caller as a failed Evaluation with the given reason.
@@ -74,16 +105,85 @@ bool parseKeyValueText(const std::string& text, const std::vector<std::string>& 
 	for (const auto& k : keys) {
 		const auto it = found.find(k);
 		if (it == found.end()) { error = "missing key: " + k; return false; }
-		errno = 0;
-		char* end = nullptr;
-		const double v = std::strtod(it->second.c_str(), &end);
-		if (end == it->second.c_str() || *end != '\0' || errno == ERANGE || !std::isfinite(v)) {
-			error = "value of " + k + " is not a finite number: " + it->second;
-			return false;
-		}
+		double v = 0;
+		if (!parseFiniteNumber(it->second, k, v, error)) return false;
 		values.push_back(v);
 	}
 	return true;
+}
+
+bool parseCsvText(const std::string& text, const std::vector<std::string>& keys,
+                  std::vector<double>& values, std::string& error)
+{
+	std::vector<std::string> lines;
+	std::istringstream in(text);
+	std::string line;
+	while (std::getline(in, line)) {
+		const std::string t = trim(line);
+		if (!t.empty()) lines.push_back(t);
+	}
+	if (lines.size() != 2) {
+		error = "expected one header line and one data line, found " + std::to_string(lines.size()) + " non-blank lines";
+		return false;
+	}
+	if (lines[0].find('"') != std::string::npos || lines[1].find('"') != std::string::npos) {
+		error = "quoted CSV fields are not supported";
+		return false;
+	}
+	const std::vector<std::string> names = splitCsvLine(lines[0]);
+	const std::vector<std::string> fields = splitCsvLine(lines[1]);
+	if (fields.size() != names.size()) {
+		error = "data line has " + std::to_string(fields.size()) + " fields, header has " + std::to_string(names.size());
+		return false;
+	}
+	std::set<std::string> seen;
+	for (const auto& n : names)
+		if (!seen.insert(n).second) { error = "duplicate column: " + n; return false; }
+	values.clear();
+	for (const auto& k : keys) {
+		const auto it = std::find(names.begin(), names.end(), k);
+		if (it == names.end()) { error = "missing column: " + k; return false; }
+		double v = 0;
+		if (!parseFiniteNumber(fields[static_cast<std::size_t>(it - names.begin())], k, v, error)) return false;
+		values.push_back(v);
+	}
+	return true;
+}
+
+bool parseJsonText(const std::string& text, const std::vector<std::string>& keys,
+                   std::vector<double>& values, std::string& error)
+{
+	const auto parsed = TK4CPP::JSON::parse(text);
+	if (!parsed) { error = "invalid JSON: " + parsed.error().message; return false; }
+	const auto object = parsed->asObject();
+	if (!object) { error = "JSON output is not an object"; return false; }
+	const TK4CPP::JSON::Value::Object& members = object->get();
+	values.clear();
+	for (const auto& k : keys) {
+		const auto it = members.find(k);
+		if (it == members.end()) { error = "missing member: " + k; return false; }
+		if (!it->second.isNumber()) { error = "member " + k + " is not a number"; return false; }
+		const auto d = it->second.asDouble();
+		if (!d || !std::isfinite(*d)) { error = "value of " + k + " is not a finite number"; return false; }
+		values.push_back(*d);
+	}
+	return true;
+}
+
+namespace
+{
+	/// Parses the output file according to its format; the single entry point used by the evaluation.
+	bool parseOutput(OutputFormat format, const std::string& text, const std::vector<std::string>& keys,
+	                 std::vector<double>& values, std::string& error)
+	{
+		switch (format) {
+		case OutputFormat::KeyValue: return parseKeyValueText(text, keys, values, error);
+		case OutputFormat::Csv:      return parseCsvText(text, keys, values, error);
+		case OutputFormat::Json:     return parseJsonText(text, keys, values, error);
+		}
+		error = "unknown output format";
+		return false;
+	}
 }
 
 Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
@@ -152,7 +252,7 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 		keys.insert(keys.end(), spec.constraintKeys.begin(), spec.constraintKeys.end());
 		std::vector<double> values;
 		std::string error;
-		if (!parseKeyValueText(buf.str(), keys, values, error)) {
+		if (!parseOutput(spec.outputFormat, buf.str(), keys, values, error)) {
 			if (keep) dir.keep();
 			return fail(error, workdir);
 		}

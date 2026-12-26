@@ -54,6 +54,70 @@ static void testParsing()
     CHECK(!parseKeyValueText("a 1\n", {"a"}, v, err));                // no '='
 }
 
+static void testCsvParsing()
+{
+    std::vector<double> v;
+    std::string err;
+    CHECK(parseCsvText("a, b\n\n 1.5 ,-2\n", {"b", "a"}, v, err));   // blank lines and spaces ignored
+    CHECK(v.size() == 2 && v[0] == -2.0 && v[1] == 1.5);
+    CHECK(!parseCsvText("a,b\n", {"a"}, v, err));                     // header only
+    CHECK(!parseCsvText("a,b\n1,2\n3,4\n", {"a"}, v, err));           // two data lines
+    CHECK(!parseCsvText("a,b\n1\n", {"a"}, v, err));                  // field count differs
+    CHECK(!parseCsvText("a,a\n1,2\n", {"a"}, v, err));                // duplicate column
+    CHECK(!parseCsvText("a,b\n1,2\n", {"c"}, v, err));                // missing column
+    CHECK(!parseCsvText("a,b\n\"1\",2\n", {"a"}, v, err));            // quoting not supported
+    CHECK(!parseCsvText("a,b\nnan,2\n", {"a"}, v, err));              // non-finite
+    CHECK(!parseCsvText("a,b\n1.0x,2\n", {"a"}, v, err));             // trailing garbage
+}
+
+static void testJsonParsing()
+{
+    std::vector<double> v;
+    std::string err;
+    CHECK(parseJsonText("{\"f1\": 1.5, \"f2\": -2, \"g1\": 0}", {"f1", "g1"}, v, err));
+    CHECK(v.size() == 2 && v[0] == 1.5 && v[1] == 0.0);
+    CHECK(!parseJsonText("{\"f1\": 1.5", {"f1"}, v, err));             // invalid JSON
+    CHECK(!parseJsonText("[1, 2]", {"f1"}, v, err));                   // not an object
+    CHECK(!parseJsonText("{\"f1\": 1}", {"f2"}, v, err));              // missing member
+    CHECK(!parseJsonText("{\"f1\": \"1\"}", {"f1"}, v, err));          // not a number
+    CHECK(!parseJsonText("{\"f1\": 1e400}", {"f1"}, v, err));          // rejected: parser error or non-finite value
+}
+
+static void testOutputFormats()
+{
+    // Same problem as analyticSpec(), with the output written as CSV or JSON by awk.
+    ExternalSimulatorSpec csv = analyticSpec();
+    csv.outputFormat = OutputFormat::Csv;
+    csv.arguments = {"-c",
+        "awk -F= '{v[$1]=$2} END{printf \"f1,f2,g1\\n%.17g,%.17g,%.17g\\n\", "
+        "v[\"x0\"]^2+v[\"x1\"]^2, (v[\"x0\"]-2)^2+(v[\"x1\"]-2)^2, v[\"x0\"]+v[\"x1\"]-1}' input.txt > output.txt"};
+    const auto ec = makeExternalFunction(csv)({0.5, 0.25});
+    CHECK(!ec.failed);
+    if (ec.objectives.size() == 2) {
+        CHECK(std::fabs(ec.objectives[0] - 0.3125) < 1e-12);
+        CHECK(std::fabs(ec.objectives[1] - 5.3125) < 1e-12);
+    }
+    if (ec.constraints.size() == 1) CHECK(std::fabs(ec.constraints[0] + 0.25) < 1e-12);
+
+    ExternalSimulatorSpec json = analyticSpec();
+    json.outputFormat = OutputFormat::Json;
+    json.arguments = {"-c",
+        "awk -F= '{v[$1]=$2} END{printf \"{\\\"f1\\\": %.17g, \\\"f2\\\": %.17g, \\\"g1\\\": %.17g}\\n\", "
+        "v[\"x0\"]^2+v[\"x1\"]^2, (v[\"x0\"]-2)^2+(v[\"x1\"]-2)^2, v[\"x0\"]+v[\"x1\"]-1}' input.txt > output.txt"};
+    const auto ej = makeExternalFunction(json)({0.5, 0.25});
+    CHECK(!ej.failed);
+    if (ej.objectives.size() == 2) {
+        CHECK(std::fabs(ej.objectives[0] - 0.3125) < 1e-12);
+        CHECK(std::fabs(ej.objectives[1] - 5.3125) < 1e-12);
+    }
+    if (ej.constraints.size() == 1) CHECK(std::fabs(ej.constraints[0] + 0.25) < 1e-12);
+
+    // A CSV file read as key/value is a failed sample: the formats are not interchangeable.
+    ExternalSimulatorSpec wrong = csv;
+    wrong.outputFormat = OutputFormat::KeyValue;
+    CHECK(makeExternalFunction(wrong)({0.5, 0.25}).failed);
+}
+
 static void testEndToEnd()
 {
     auto f = makeExternalFunction(analyticSpec());
@@ -218,7 +282,10 @@ static void testWriteFailures()
 int main()
 {
     testParsing();
+    testCsvParsing();
+    testJsonParsing();
     testEndToEnd();
+    testOutputFormats();
     testConcurrentSamples();
     testFailureModes();
     testWriteFailures();
