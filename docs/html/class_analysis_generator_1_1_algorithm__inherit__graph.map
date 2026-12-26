@@ -1,0 +1,19 @@
+<map id="AnalysisGenerator::Algorithm" name="AnalysisGenerator::Algorithm">
+<area shape="rect" id="Node000001" title="Base class of every algorithm: explorers (sampling plans), optimisers and robust design." alt="" coords="5,183,156,223"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_amga.html" title="AMGA: archive&#45;based micro genetic algorithm for real&#45;coded problems." alt="" coords="204,5,392,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="96,170,138,104,168,70,203,41,228,28,231,33,205,46,172,74,142,108,100,173"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_explorer.html" title="One&#45;shot exploration of the design space with a sampling plan (DOE)." alt="" coords="223,55,373,95"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="111,172,153,138,203,105,229,93,231,98,205,110,156,142,115,176"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_nsga2_binary.html" title="Binary&#45;coded NSGA&#45;II (Deb et al., 2002) with bit&#45;flip mutation as the only variation operator." alt="" coords="223,119,373,159"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="161,177,229,157,230,162,163,182"/>
+<area shape="rect" id="Node000005" href="$class_analysis_generator_1_1_opt_ai_net.html" title="opt&#45;aiNet: immune network algorithm for multimodal (and single&#45;objective) optimisation." alt="" coords="223,183,373,223"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="170,201,222,201,222,206,170,206"/>
+<area shape="rect" id="Node000006" href="$class_analysis_generator_1_1_optimizer.html" title="Base class of iterative optimisers. Derived classes implement execute()." alt="" coords="223,247,373,287"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="163,225,230,245,229,250,161,230"/>
+<area shape="rect" id="Node000008" href="$class_analysis_generator_1_1_robust_design_algorithm.html" title="Robust design: evaluates each solution of a base algorithm under random perturbations." alt="" coords="210,311,386,351"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="115,230,156,265,205,297,231,309,229,314,203,302,153,269,111,235"/>
+<area shape="rect" id="Node000009" href="$class_analysis_generator_1_1_vais.html" title="VAIS: multi&#45;objective clonal selection algorithm (Freschi and Repetto)." alt="" coords="209,376,387,401"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="100,234,142,299,172,333,205,361,231,374,228,378,203,366,168,337,138,302,96,237"/>
+<area shape="rect" id="Node000007" href="$class_analysis_generator_1_1_nsga2.html" title="NSGA&#45;II (Deb, Pratap, Agarwal, Meyarivan, 2002) for real&#45;coded variables." alt="" coords="440,247,591,287"/>
+<area shape="poly" id="edge6_Node000006_Node000007" title=" " alt="" coords="388,265,440,265,440,270,388,270"/>
+</map>

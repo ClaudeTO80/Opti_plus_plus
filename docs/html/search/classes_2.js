@@ -1,5 +1,5 @@
 var searchData=
 [
-  ['fullfactorial',['FullFactorial',['../class_analysis_generator_1_1_full_factorial.html',1,'AnalysisGenerator']]],
-  ['fullfactorialoptions',['FullFactorialOptions',['../class_analysis_generator_1_1_full_factorial_options.html',1,'AnalysisGenerator']]]
+  ['centralcompositefaced_0',['CentralCompositeFaced',['../class_analysis_generator_1_1_central_composite_faced.html',1,'AnalysisGenerator']]],
+  ['constructiveproblem_1',['ConstructiveProblem',['../class_analysis_generator_1_1_constructive_problem.html',1,'AnalysisGenerator']]]
 ];

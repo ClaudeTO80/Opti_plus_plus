@@ -1,0 +1,5 @@
+<map id="AnalysisGenerator::CentralCompositeFaced" name="AnalysisGenerator::CentralCompositeFaced">
+<area shape="rect" id="Node000001" title="Face&#45;centred central composite design (CCF): 2^k cube, 2k face&#45;centre star points,..." alt="" coords="5,93,181,133"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_design_strategy.html" title="Interface of a design strategy." alt="" coords="18,5,169,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="96,59,96,93,91,93,91,59"/>
+</map>

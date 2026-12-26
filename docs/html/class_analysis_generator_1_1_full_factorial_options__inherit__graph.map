@@ -1,4 +1,5 @@
 <map id="AnalysisGenerator::FullFactorialOptions" name="AnalysisGenerator::FullFactorialOptions">
-<area shape="rect" id="node1" title=" " alt="" coords="5,95,144,136"/>
-<area shape="rect" id="node2" href="$class_analysis_generator_1_1_generator_options.html" title=" " alt="" coords="6,5,143,47"/>
+<area shape="rect" id="Node000001" title="Options of the full factorial generator. It has no options of its own." alt="" coords="5,93,156,133"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_generator_options.html" title="Set of named options of a generator." alt="" coords="5,5,156,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="83,59,83,93,78,93,78,59"/>
 </map>

@@ -1,10 +1,26 @@
 var searchData=
 [
-  ['opti_2b_2b',['Opti++',['../index.html',1,'']]],
-  ['objdir',['ObjDir',['../class_analysis_generator_1_1_analysis_objective.html#a491210aa83842b690e0799a1c71dae6d',1,'AnalysisGenerator::AnalysisObjective']]],
-  ['optipp_5fdump_5ffeas',['OPTIPP_DUMP_FEAS',['../_analysis_parameters_block_8h.html#a90cf0f98e443028f5a229ffc5a294f31',1,'AnalysisParametersBlock.h']]],
-  ['optipp_5fdump_5fpareto',['OPTIPP_DUMP_PARETO',['../_analysis_parameters_block_8h.html#a312e9392be8419cb9c3f6b95869f90fb',1,'AnalysisParametersBlock.h']]],
-  ['optipp_5fexceptions_2eh',['Optipp_Exceptions.h',['../_optipp___exceptions_8h.html',1,'']]],
-  ['optipp_5fmissionoptionexception',['Optipp_MissionOptionException',['../class_optipp___mission_option_exception.html',1,'Optipp_MissionOptionException'],['../class_optipp___mission_option_exception.html#af6cc0179eb881039d5fdf2007a92f829',1,'Optipp_MissionOptionException::Optipp_MissionOptionException()']]],
-  ['opts_5f',['opts_',['../class_analysis_generator_1_1_generator_options.html#ae3eb7b2460525756c4a544f8b6ea284b',1,'AnalysisGenerator::GeneratorOptions']]]
+  ['main_20documentation_0',['Main Documentation',['../_optipp__main_documentation.html',1,'index']]],
+  ['makeexternalfunction_1',['makeExternalFunction',['../_external_8h.html#a2758b7873ae3ee2dd3ef0bb3164e20c1',1,'AnalysisGenerator']]],
+  ['matrix_5f_2',['matrix_',['../class_analysis_generator_1_1_generator.html#ae6bc938891274027ff4dc2272ed7080e',1,'AnalysisGenerator::Generator']]],
+  ['max_3',['Max',['../_external_8h.html#a24beecdb4ff33e2210bf32e433fa87fba6a061313d22e51e0f25b7cd4dc065233',1,'AnalysisGenerator']]],
+  ['maxcandidates_4',['maxCandidates',['../class_analysis_generator_1_1_optimal_design.html#a8dd86d5b2a3f420de2b5cccf3da966ce',1,'AnalysisGenerator::OptimalDesign']]],
+  ['maxevaluations_5',['maxevaluations',['../class_analysis_generator_1_1_amga_parameters.html#a228379ec1e70fc7e620012eeb6e97888',1,'AnalysisGenerator::AmgaParameters::maxEvaluations'],['../class_analysis_generator_1_1_ant_colony_parameters.html#a36117ebaf14ecc3068965a1c4ac6de9c',1,'AnalysisGenerator::AntColonyParameters::maxEvaluations'],['../class_analysis_generator_1_1_opt_ai_net_parameters.html#ac7f7f8997f3ea128a6fec2644bd6c391',1,'AnalysisGenerator::OptAiNetParameters::maxEvaluations'],['../class_analysis_generator_1_1_vais_parameters.html#af56b52ca17b6f65a6a7fd2077a1332bd',1,'AnalysisGenerator::VaisParameters::maxEvaluations']]],
+  ['maxgenerations_6',['maxGenerations',['../class_analysis_generator_1_1_opt_ai_net_parameters.html#a8781be64a1adcf3f1aab7b08b3994ce6',1,'AnalysisGenerator::OptAiNetParameters']]],
+  ['maximinlatinhypercube_7',['maximinlatinhypercube',['../class_analysis_generator_1_1_maximin_latin_hypercube.html#af7a703bdc76330a09551c0f08ddf7b23',1,'AnalysisGenerator::MaximinLatinHypercube::MaximinLatinHypercube()'],['../class_analysis_generator_1_1_maximin_latin_hypercube.html',1,'AnalysisGenerator::MaximinLatinHypercube']]],
+  ['maxmin_8',['MaxMin',['../class_analysis_generator_1_1_maximin_latin_hypercube.html#a3a68d9edd9fd90953d1d28e25c4c7f94aca8eea8bbc7e5c12013c1f760858ba46',1,'AnalysisGenerator::MaximinLatinHypercube']]],
+  ['maxrepairiterations_9',['maxRepairIterations',['../class_analysis_generator_1_1_vais_parameters.html#a40de15a3fc223b17b86148e35fa3c575',1,'AnalysisGenerator::VaisParameters']]],
+  ['maxretries_10',['maxRetries',['../struct_analysis_generator_1_1_process_pool_executor_1_1_options.html#a1f7d1c896db2c8e94637796aeab00833',1,'AnalysisGenerator::ProcessPoolExecutor::Options']]],
+  ['maxruns_11',['maxruns',['../class_analysis_generator_1_1_explorer_parameters.html#ae13c18f2289eae552846588fc35859d9',1,'AnalysisGenerator::ExplorerParameters::maxRuns'],['../struct_analysis_generator_1_1_design_spec.html#a60cc775f05e47b766761afe43dd6df45',1,'AnalysisGenerator::DesignSpec::maxRuns']]],
+  ['maxsteps_12',['maxSteps',['../class_analysis_generator_1_1_ant_colony_parameters.html#afdd7a07902f1f5b7db9c6031c939453b',1,'AnalysisGenerator::AntColonyParameters']]],
+  ['mean_13',['mean',['../class_analysis_generator_1_1_utils_1_1_statistic_tools.html#a132fd59b086f325d7e077b946f5b6fc8',1,'AnalysisGenerator::Utils::StatisticTools::mean()'],['../_external_8h.html#a24beecdb4ff33e2210bf32e433fa87fba3d6c9ac08ada31c184094bbc67afe00d',1,'MeanAnalysisGenerator']]],
+  ['memorysize_14',['memorySize',['../class_analysis_generator_1_1_vais_parameters.html#ad8a6f6783f2f09a53daa74e687dbe1a5',1,'AnalysisGenerator::VaisParameters']]],
+  ['method_15',['method',['../class_analysis_generator_1_1_explorer_parameters.html#ac847ddbc07af8e5d5ab629d112cac7e9',1,'AnalysisGenerator::ExplorerParameters::method'],['../class_analysis_generator_1_1_explorer.html#a654c5f1594c955b6454b9c706d66df3e',1,'AnalysisGenerator::Explorer::Method'],['../class_analysis_generator_1_1_explorer_parameters.html#a49d557d9f1baca04b153e517ed84e7e1',1,'AnalysisGenerator::ExplorerParameters::Method']]],
+  ['minimumdistance_16',['minimumDistance',['../class_analysis_generator_1_1_maximin_latin_hypercube.html#a5990db63ba8bfccba0bb4e21916eabb1',1,'AnalysisGenerator::MaximinLatinHypercube']]],
+  ['missingoutput_17',['MissingOutput',['../_external_8h.html#a60179860123093919c1428b05bce020daa9b64927caaf0b98b522ec5fcfcdc0e9',1,'AnalysisGenerator']]],
+  ['model_18',['model',['../class_analysis_generator_1_1_model.html#a0221924e93ebdb68cd32ff7e4dfcfdc6',1,'AnalysisGenerator::Model::Model()'],['../class_analysis_generator_1_1_model.html',1,'AnalysisGenerator::Model']]],
+  ['movesfunction_19',['MovesFunction',['../class_analysis_generator_1_1_constructive_problem.html#ad2df3a54b4978c25cddd045ca5389072',1,'AnalysisGenerator::ConstructiveProblem']]],
+  ['ms_20',['ms',['../struct_analysis_generator_1_1_anova_row.html#a11cb92bab7159ebbac30b514855a9eab',1,'AnalysisGenerator::AnovaRow']]],
+  ['mutationamplitude_21',['mutationAmplitude',['../namespace_analysis_generator_1_1_vais_operators.html#a5f00f91c214f21d8d170f8d80dbafb85',1,'AnalysisGenerator::VaisOperators']]],
+  ['mutationprobability_22',['mutationprobability',['../class_analysis_generator_1_1_amga_parameters.html#aa171c63f169d73003da7544908ef2550',1,'AnalysisGenerator::AmgaParameters::mutationProbability'],['../class_analysis_generator_1_1_binary_nsga2_parameters.html#ab2a99787a60c93e49e439602feb62143',1,'AnalysisGenerator::BinaryNsga2Parameters::mutationProbability'],['../class_analysis_generator_1_1_optimizer_parameters.html#a8329832b9bc2158f06512d6c4d31cda8',1,'AnalysisGenerator::OptimizerParameters::mutationProbability']]]
 ];

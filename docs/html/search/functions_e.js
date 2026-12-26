@@ -1,4 +1,13 @@
 var searchData=
 [
-  ['type',['type',['../class_analysis_generator_1_1_analysis_constraint.html#a63db33f75034f629a2c6251517ec74d6',1,'AnalysisGenerator::AnalysisConstraint']]]
+  ['randomsorting_0',['randomsorting',['../class_analysis_generator_1_1_doe_generator.html#aca48ac92903f6db4c50d00c138522397',1,'AnalysisGenerator::DoeGenerator::randomSorting()'],['../class_analysis_generator_1_1_doe_generator.html#a66b11e8b66e333a46404e15303f6c67e',1,'AnalysisGenerator::DoeGenerator::randomSorting(bool value)']]],
+  ['requiresameproblem_1',['requireSameProblem',['../namespace_analysis_generator_1_1_persistence.html#a580e88eefec530f6ee76c58d65d93f45',1,'AnalysisGenerator::Persistence']]],
+  ['requiresimulator_2',['requireSimulator',['../_external_8h.html#a82c1a2438688d753d2202cea1f6a88cc',1,'AnalysisGenerator']]],
+  ['resolution_3',['resolution',['../class_analysis_generator_1_1_fractional_factorial.html#a55014d23b3e54f1b8b84a1cc77b8471e',1,'AnalysisGenerator::FractionalFactorial']]],
+  ['robustdesignalgorithm_4',['robustdesignalgorithm',['../class_analysis_generator_1_1_robust_design_algorithm.html#afaf20c7773a7d70e9192d1f53296b846',1,'AnalysisGenerator::RobustDesignAlgorithm::RobustDesignAlgorithm(std::shared_ptr&lt; Algorithm &gt; base, RobustDesignParameters params)'],['../class_analysis_generator_1_1_robust_design_algorithm.html#ad1dfaa87c794328fc47996ab32ba88bc',1,'AnalysisGenerator::RobustDesignAlgorithm::RobustDesignAlgorithm(std::shared_ptr&lt; Algorithm &gt; base, std::vector&lt; double &gt; sigma, std::size_t samples)']]],
+  ['robustdesigngenerator_5',['RobustDesignGenerator',['../class_analysis_generator_1_1_robust_design_generator.html#ad55b56ef0c38b884026972cf1fc14f77',1,'AnalysisGenerator::RobustDesignGenerator']]],
+  ['robustdesignparameters_6',['RobustDesignParameters',['../class_analysis_generator_1_1_robust_design_parameters.html#a1c422c54f615e4452e5f41c3870a8210',1,'AnalysisGenerator::RobustDesignParameters']]],
+  ['run_7',['run',['../class_analysis_generator_1_1_algorithm.html#a6421fb75bf23191527e3718756258e38',1,'AnalysisGenerator::Algorithm::run()'],['../class_analysis_generator_1_1_ant_colony.html#ac9279ee02eb970a3aea287eb4fe43896',1,'AnalysisGenerator::AntColony::run()'],['../class_analysis_generator_1_1_model.html#af9c4f58ceeb345b013a01cdf47233c8c',1,'AnalysisGenerator::Model::run()'],['../class_analysis_generator_1_1_model.html#a0f4833014fe590dbed2f5958f9945404',1,'AnalysisGenerator::Model::run(Algorithm &amp;algorithm)']]],
+  ['runs_8',['runs',['../struct_analysis_generator_1_1_design_matrix.html#a6e35ff20f681bd6b7dd7e883f9d5013f',1,'AnalysisGenerator::DesignMatrix::runs()'],['../class_analysis_generator_1_1_taguchi_array.html#ab74816cfe55d9b704cd6bbf40cd28e52',1,'AnalysisGenerator::TaguchiArray::runs()']]],
+  ['runsfor_9',['runsFor',['../class_analysis_generator_1_1_plackett_burman.html#adfd3982a3ba011f90f8320b43f7f001a',1,'AnalysisGenerator::PlackettBurman']]]
 ];

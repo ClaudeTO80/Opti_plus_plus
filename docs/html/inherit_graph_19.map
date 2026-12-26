@@ -1,0 +1,25 @@
+<map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
+<area shape="rect" id="Node000000" href="$class_analysis_generator_1_1_design_strategy.html" title="Interface of a design strategy." alt="" coords="5,325,156,365"/>
+<area shape="rect" id="Node000001" href="$class_analysis_generator_1_1_blocked_factorial.html" title="Blocked two&#45;level full factorial: 2^k runs split into 2^b blocks by b block generators." alt="" coords="219,5,370,45"/>
+<area shape="poly" id="edge15_Node000000_Node000001" title=" " alt="" coords="85,311,97,256,119,188,153,117,176,85,202,55,219,43,222,48,206,59,180,88,158,120,124,190,102,258,90,312"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_box_behnken.html" title="Box&#45;Behnken design: for every pair of factors, a 2^2 factorial with the other factors at the centre." alt="" coords="219,69,370,109"/>
+<area shape="poly" id="edge16_Node000000_Node000002" title=" " alt="" coords="89,311,105,268,129,216,161,165,202,119,220,107,223,112,206,123,165,168,133,219,110,270,94,313"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_central_composite_faced.html" title="Face&#45;centred central composite design (CCF): 2^k cube, 2k face&#45;centre star points,..." alt="" coords="207,133,383,173"/>
+<area shape="poly" id="edge17_Node000000_Node000003" title=" " alt="" coords="97,312,139,247,169,213,202,183,223,171,226,176,206,187,172,217,144,250,101,315"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_definitive_screening.html" title="Definitive screening design (Jones and Nachtsheim): 2k+1 runs, three levels per factor." alt="" coords="219,197,370,237"/>
+<area shape="poly" id="edge18_Node000000_Node000004" title=" " alt="" coords="112,314,153,280,203,247,228,235,230,240,205,252,157,284,115,318"/>
+<area shape="rect" id="Node000005" href="$class_analysis_generator_1_1_fractional_factorial.html" title="Two&#45;level fractional factorial 2^{k&#45;p}, with p generators." alt="" coords="219,261,370,301"/>
+<area shape="poly" id="edge19_Node000000_Node000005" title=" " alt="" coords="161,319,227,299,228,304,162,324"/>
+<area shape="rect" id="Node000006" href="$class_analysis_generator_1_1_maximin_latin_hypercube.html" title="Latin hypercube with a fixed number of runs, chosen to maximise the minimum distance between runs." alt="" coords="204,325,385,365"/>
+<area shape="poly" id="edge20_Node000000_Node000006" title=" " alt="" coords="170,343,204,343,204,348,170,348"/>
+<area shape="rect" id="Node000007" href="$class_analysis_generator_1_1_optimal_design.html" title="D&#45; or I&#45;optimal design by coordinate exchange, for a regression model and a candidate set." alt="" coords="219,389,370,429"/>
+<area shape="poly" id="edge21_Node000000_Node000007" title=" " alt="" coords="162,367,228,387,227,392,161,372"/>
+<area shape="rect" id="Node000008" href="$class_analysis_generator_1_1_plackett_burman.html" title="Plackett&#45;Burman two&#45;level screening design with N runs for up to N&#45;1 factors." alt="" coords="219,453,370,493"/>
+<area shape="poly" id="edge22_Node000000_Node000008" title=" " alt="" coords="115,373,157,407,205,439,230,451,228,456,203,444,153,411,112,377"/>
+<area shape="rect" id="Node000009" href="$class_analysis_generator_1_1_sobol_sequence.html" title="Space&#45;filling design from the first points of a Sobol low&#45;discrepancy sequence." alt="" coords="219,517,370,557"/>
+<area shape="poly" id="edge23_Node000000_Node000009" title=" " alt="" coords="101,376,144,440,172,474,206,503,226,515,223,520,202,507,169,478,139,443,97,379"/>
+<area shape="rect" id="Node000010" href="$class_analysis_generator_1_1_split_plot_factorial.html" title="Split&#45;plot full factorial with hard&#45;to&#45;change factors." alt="" coords="219,581,370,621"/>
+<area shape="poly" id="edge24_Node000000_Node000010" title=" " alt="" coords="94,378,110,421,133,472,165,523,206,567,223,579,220,584,202,571,161,526,129,474,105,423,89,380"/>
+<area shape="rect" id="Node000011" href="$class_analysis_generator_1_1_taguchi_array.html" title="Orthogonal arrays of Taguchi: L8 (2 levels, up to 7 factors), L9 (3 levels, up to 4 factors) and L12 ..." alt="" coords="219,645,370,685"/>
+<area shape="poly" id="edge25_Node000000_Node000011" title=" " alt="" coords="90,378,102,433,124,501,158,571,180,603,206,631,222,643,219,647,202,635,176,606,153,573,119,503,97,434,85,379"/>
+</map>

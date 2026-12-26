@@ -1,0 +1,9 @@
+<map id="AnalysisGenerator::RobustDesignAlgorithm" name="AnalysisGenerator::RobustDesignAlgorithm">
+<area shape="rect" id="Node000001" title="Robust design: evaluates each solution of a base algorithm under random perturbations." alt="" coords="14,197,190,237"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_algorithm.html" title="Base class of every algorithm: explorers (sampling plans), optimisers and robust design." alt="" coords="5,95,156,135"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="90,148,101,197,95,198,85,149"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_robust_design_parameters.html" title="Parameters of the robust design technique." alt="" coords="181,95,367,135"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="231,144,136,200,133,195,229,139"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_technique_parameters.html" title="Base class of the parameter sets of every technique (explorers, optimisers, robust design)." alt="" coords="193,5,355,45"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="277,59,277,95,271,95,271,59"/>
+</map>

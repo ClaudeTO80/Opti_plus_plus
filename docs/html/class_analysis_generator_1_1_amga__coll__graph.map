@@ -1,0 +1,9 @@
+<map id="AnalysisGenerator::Amga" name="AnalysisGenerator::Amga">
+<area shape="rect" id="Node000001" title="AMGA: archive&#45;based micro genetic algorithm for real&#45;coded problems." alt="" coords="41,197,229,223"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_algorithm.html" title="Base class of every algorithm: explorers (sampling plans), optimisers and robust design." alt="" coords="5,95,156,135"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="101,145,131,196,126,198,96,148"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_amga_parameters.html" title="Parameters of the Archive&#45;based Micro Genetic Algorithm (AMGA)." alt="" coords="180,95,331,135"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="222,145,152,199,148,195,219,141"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_technique_parameters.html" title="Base class of the parameter sets of every technique (explorers, optimisers, robust design)." alt="" coords="175,5,336,45"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="258,59,258,95,253,95,253,59"/>
+</map>

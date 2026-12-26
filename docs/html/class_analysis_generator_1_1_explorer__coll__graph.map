@@ -1,0 +1,9 @@
+<map id="AnalysisGenerator::Explorer" name="AnalysisGenerator::Explorer">
+<area shape="rect" id="Node000001" title="One&#45;shot exploration of the design space with a sampling plan (DOE)." alt="" coords="60,197,211,237"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_algorithm.html" title="Base class of every algorithm: explorers (sampling plans), optimisers and robust design." alt="" coords="5,95,156,135"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="100,145,127,196,123,199,95,148"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_explorer_parameters.html" title="Parameters of the Explorer technique." alt="" coords="180,95,331,135"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="224,146,160,199,156,195,220,142"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_technique_parameters.html" title="Base class of the parameter sets of every technique (explorers, optimisers, robust design)." alt="" coords="175,5,336,45"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="258,59,258,95,253,95,253,59"/>
+</map>

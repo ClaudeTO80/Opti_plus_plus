@@ -1,0 +1,19 @@
+<map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
+<area shape="rect" id="Node000000" href="$class_analysis_generator_1_1_technique_parameters.html" title="Base class of the parameter sets of every technique (explorers, optimisers, robust design)." alt="" coords="5,229,167,269"/>
+<area shape="rect" id="Node000001" href="$class_analysis_generator_1_1_amga_parameters.html" title="Parameters of the Archive&#45;based Micro Genetic Algorithm (AMGA)." alt="" coords="233,5,383,45"/>
+<area shape="poly" id="edge32_Node000000_Node000001" title=" " alt="" coords="99,215,117,178,142,135,174,92,213,55,233,43,235,48,216,59,178,96,147,138,122,181,104,217"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_ant_colony_parameters.html" title="Parameters of the ant colony optimisers (Ant System and Ant Colony System)." alt="" coords="227,69,389,109"/>
+<area shape="poly" id="edge33_Node000000_Node000002" title=" " alt="" coords="109,217,154,167,182,141,213,119,237,107,239,112,216,124,186,146,158,171,113,220"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_binary_nsga2_parameters.html" title="Parameters of Nsga2Binary." alt="" coords="219,133,397,173"/>
+<area shape="poly" id="edge34_Node000000_Node000003" title=" " alt="" coords="135,220,214,183,244,171,246,176,216,188,138,225"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_explorer_parameters.html" title="Parameters of the Explorer technique." alt="" coords="233,197,383,237"/>
+<area shape="poly" id="edge35_Node000000_Node000004" title=" " alt="" coords="180,233,232,226,233,231,181,238"/>
+<area shape="rect" id="Node000005" href="$class_analysis_generator_1_1_opt_ai_net_parameters.html" title="Parameters of opt&#45;aiNet (de Castro and Timmis, CEC 2002), the optimisation version of aiNet." alt="" coords="231,261,385,301"/>
+<area shape="poly" id="edge36_Node000000_Node000005" title=" " alt="" coords="181,260,231,268,230,273,180,266"/>
+<area shape="rect" id="Node000006" href="$class_analysis_generator_1_1_optimizer_parameters.html" title="Parameters shared by evolutionary optimisers." alt="" coords="228,325,388,365"/>
+<area shape="poly" id="edge37_Node000000_Node000006" title=" " alt="" coords="138,274,216,311,246,323,244,328,214,316,135,278"/>
+<area shape="rect" id="Node000007" href="$class_analysis_generator_1_1_robust_design_parameters.html" title="Parameters of the robust design technique." alt="" coords="215,389,401,429"/>
+<area shape="poly" id="edge38_Node000000_Node000007" title=" " alt="" coords="113,278,158,328,186,353,216,375,239,387,237,392,213,380,182,357,154,332,109,282"/>
+<area shape="rect" id="Node000008" href="$class_analysis_generator_1_1_vais_parameters.html" title="Parameters of the Vector Artificial Immune System (VAIS, Freschi and Repetto)." alt="" coords="233,453,383,493"/>
+<area shape="poly" id="edge39_Node000000_Node000008" title=" " alt="" coords="104,281,122,318,147,360,178,403,216,439,235,451,233,456,213,443,174,406,142,363,117,321,99,284"/>
+</map>

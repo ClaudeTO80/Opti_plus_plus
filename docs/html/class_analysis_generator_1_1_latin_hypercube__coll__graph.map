@@ -1,6 +1,9 @@
 <map id="AnalysisGenerator::LatinHypercube" name="AnalysisGenerator::LatinHypercube">
-<area shape="rect" id="node1" title=" " alt="" coords="5,291,143,332"/>
-<area shape="rect" id="node2" href="$class_analysis_generator_1_1_doe_generator.html" title=" " alt="" coords="5,200,143,241"/>
-<area shape="rect" id="node3" href="$class_analysis_generator_1_1_generator.html" title=" " alt="" coords="5,109,143,151"/>
-<area shape="rect" id="node4" href="$class_analysis_generator_1_1_generator_options.html" title=" " alt="" coords="5,5,143,47"/>
+<area shape="rect" id="Node000001" title="Latin hypercube design over the bounds of the design variables." alt="" coords="5,287,156,327"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_doe_generator.html" title="Base class of the design&#45;of&#45;experiments generators (Full Factorial, Latin Hypercube)." alt="" coords="5,197,156,237"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="83,251,83,287,78,287,78,251"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_generator.html" title="Base class of the generators: they produce a matrix of samples from an AnalysisParametersBlock." alt="" coords="5,108,156,148"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="83,162,83,197,78,197,78,162"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_generator_options.html" title="Set of named options of a generator." alt="" coords="5,5,156,45"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="83,59,83,108,78,108,78,59"/>
 </map>

@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['main_20documentation',['Main Documentation',['../_optipp__main_documentation.html',1,'index']]]
+  ['introduction_0',['Introduction',['../_optipp__intro_page.html',1,'Optipp_MainDocumentation']]]
 ];

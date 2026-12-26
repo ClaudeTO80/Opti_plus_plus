@@ -1,7 +1,10 @@
 var searchData=
 [
-  ['value',['value',['../class_analysis_generator_1_1_generator_option.html#afbc38f3b106779d79f054e3786cdf541',1,'AnalysisGenerator::GeneratorOption::value(std::string value)'],['../class_analysis_generator_1_1_generator_option.html#a4ca3270f518aa6812fcbecc2036903b3',1,'AnalysisGenerator::GeneratorOption::value(T value)'],['../class_analysis_generator_1_1_generator_option.html#a15caa045d110c03da1c131a8a7d81485',1,'AnalysisGenerator::GeneratorOption::value(std::vector&lt; T &gt; value)'],['../class_analysis_generator_1_1_generator_option.html#ae0b7ab3dbfa53bbd5fcc60cca63be782',1,'AnalysisGenerator::GeneratorOption::value()']]],
-  ['values',['values',['../class_analysis_generator_1_1_analysis_constraint.html#a9ce824651ec11120d5db34a8ccaf3373',1,'AnalysisGenerator::AnalysisConstraint::values()'],['../class_analysis_generator_1_1_analysis_parameter.html#a8ac93138ee8e9b92206d8815d673491d',1,'AnalysisGenerator::AnalysisParameter::values()']]],
-  ['variance',['variance',['../class_analysis_generator_1_1_analysis_parameter.html#a4b435a106b3e67438cfd3438d20596fa',1,'AnalysisGenerator::AnalysisParameter::variance(double value, varianceType type)'],['../class_analysis_generator_1_1_analysis_parameter.html#a13ec8d016e945b59ee23f37743308fd6',1,'AnalysisGenerator::AnalysisParameter::variance()'],['../class_analysis_generator_1_1_utils_1_1_statistic_tools.html#a7a9926cf230fc6be725de51043c59585',1,'AnalysisGenerator::Utils::StatisticTools::variance()']]],
-  ['vartype',['varType',['../class_analysis_generator_1_1_analysis_parameter.html#ad8ec164b218d3a07a0a744e2c49aa8c9',1,'AnalysisGenerator::AnalysisParameter']]]
+  ['taguchiarray_0',['TaguchiArray',['../class_analysis_generator_1_1_taguchi_array.html#ab1e92229a2a8918e92735b49ef0c3a79',1,'AnalysisGenerator::TaguchiArray']]],
+  ['threads_1',['threads',['../class_analysis_generator_1_1_algorithm.html#a5ddf7f7fee4c0a9195a228ef3dc5a6dc',1,'AnalysisGenerator::Algorithm']]],
+  ['tojson_2',['toJson',['../namespace_analysis_generator_1_1_persistence.html#a2313bc836528dcbbae73a10c444c6759',1,'AnalysisGenerator::Persistence']]],
+  ['tolerance_3',['tolerance',['../class_analysis_generator_1_1_values_list.html#aca1156afc855f1dce398110a714ac59c',1,'AnalysisGenerator::ValuesList']]],
+  ['tominimisation_4',['toMinimisation',['../class_analysis_generator_1_1_algorithm.html#a198fd33e872681e82faa96db3dc2c748',1,'AnalysisGenerator::Algorithm']]],
+  ['toxml_5',['toXml',['../namespace_analysis_generator_1_1_persistence.html#a1e052e4bb028d1114665416e2380c935',1,'AnalysisGenerator::Persistence']]],
+  ['type_6',['type',['../class_analysis_generator_1_1_analysis_constraint.html#aa0eb73a8b5a894b4836e5799817e7d78',1,'AnalysisGenerator::AnalysisConstraint']]]
 ];

@@ -1,7 +1,11 @@
 <map id="AnalysisGenerator::Generator" name="AnalysisGenerator::Generator">
-<area shape="rect" id="node1" title=" " alt="" coords="172,5,309,47"/>
-<area shape="rect" id="node2" href="$class_analysis_generator_1_1_doe_generator.html" title=" " alt="" coords="85,95,223,136"/>
-<area shape="rect" id="node5" href="$class_analysis_generator_1_1_robust_design_generator.html" title=" " alt="" coords="247,95,407,136"/>
-<area shape="rect" id="node3" href="$class_analysis_generator_1_1_full_factorial.html" title=" " alt="" coords="5,184,143,225"/>
-<area shape="rect" id="node4" href="$class_analysis_generator_1_1_latin_hypercube.html" title=" " alt="" coords="167,184,304,225"/>
+<area shape="rect" id="Node000001" title="Base class of the generators: they produce a matrix of samples from an AnalysisParametersBlock." alt="" coords="185,5,336,45"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_doe_generator.html" title="Base class of the design&#45;of&#45;experiments generators (Full Factorial, Latin Hypercube)." alt="" coords="92,93,243,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="232,57,190,95,186,91,228,53"/>
+<area shape="rect" id="Node000005" href="$class_analysis_generator_1_1_robust_design_generator.html" title="Robust design generator: builds perturbed samples around a nominal point." alt="" coords="267,93,444,133"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="294,53,336,91,333,95,290,57"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_full_factorial.html" title="Full factorial design: all combinations of the levels of the variables." alt="" coords="5,181,156,221"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="140,145,102,183,98,179,137,141"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_latin_hypercube.html" title="Latin hypercube design over the bounds of the design variables." alt="" coords="180,181,331,221"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="199,141,238,179,234,183,195,145"/>
 </map>

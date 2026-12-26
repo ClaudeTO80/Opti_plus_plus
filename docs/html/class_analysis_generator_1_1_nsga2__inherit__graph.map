@@ -1,0 +1,7 @@
+<map id="AnalysisGenerator::Nsga2" name="AnalysisGenerator::Nsga2">
+<area shape="rect" id="Node000001" title="NSGA&#45;II (Deb, Pratap, Agarwal, Meyarivan, 2002) for real&#45;coded variables." alt="" coords="5,181,156,221"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_optimizer.html" title="Base class of iterative optimisers. Derived classes implement execute()." alt="" coords="5,93,156,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="83,147,83,181,78,181,78,147"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_algorithm.html" title="Base class of every algorithm: explorers (sampling plans), optimisers and robust design." alt="" coords="5,5,156,45"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="83,59,83,93,78,93,78,59"/>
+</map>

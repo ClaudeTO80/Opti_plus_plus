@@ -1,0 +1,5 @@
+<map id="AnalysisGenerator::Vais" name="AnalysisGenerator::Vais">
+<area shape="rect" id="Node000001" title="VAIS: multi&#45;objective clonal selection algorithm (Freschi and Repetto)." alt="" coords="5,93,183,119"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_algorithm.html" title="Base class of every algorithm: explorers (sampling plans), optimisers and robust design." alt="" coords="19,5,169,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="97,59,97,93,91,93,91,59"/>
+</map>

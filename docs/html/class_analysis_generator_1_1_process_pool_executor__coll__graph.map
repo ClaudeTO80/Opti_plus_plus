@@ -1,0 +1,5 @@
+<map id="AnalysisGenerator::ProcessPoolExecutor" name="AnalysisGenerator::ProcessPoolExecutor">
+<area shape="rect" id="Node000001" title="Evaluates batches in worker processes started with TK4CPP::Process." alt="" coords="5,93,161,133"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_batch_executor.html" title="Strategy that evaluates a batch of decision vectors on behalf of an Algorithm." alt="" coords="8,5,159,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="86,59,86,93,81,93,81,59"/>
+</map>

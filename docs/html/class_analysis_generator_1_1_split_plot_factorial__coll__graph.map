@@ -1,0 +1,5 @@
+<map id="AnalysisGenerator::SplitPlotFactorial" name="AnalysisGenerator::SplitPlotFactorial">
+<area shape="rect" id="Node000001" title="Split&#45;plot full factorial with hard&#45;to&#45;change factors." alt="" coords="5,93,156,133"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_design_strategy.html" title="Interface of a design strategy." alt="" coords="5,5,156,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="83,59,83,93,78,93,78,59"/>
+</map>

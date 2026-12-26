@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['strategies',['Strategies',['../_optipp__strategies.html',1,'Optipp_MainDocumentation']]]
+  ['opti_0',['Opti++',['../index.html',1,'']]]
 ];

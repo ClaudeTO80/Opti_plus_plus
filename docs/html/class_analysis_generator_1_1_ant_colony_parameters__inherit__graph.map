@@ -1,0 +1,5 @@
+<map id="AnalysisGenerator::AntColonyParameters" name="AnalysisGenerator::AntColonyParameters">
+<area shape="rect" id="Node000001" title="Parameters of the ant colony optimisers (Ant System and Ant Colony System)." alt="" coords="5,93,168,133"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_technique_parameters.html" title="Base class of the parameter sets of every technique (explorers, optimisers, robust design)." alt="" coords="6,5,167,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="89,59,89,93,84,93,84,59"/>
+</map>

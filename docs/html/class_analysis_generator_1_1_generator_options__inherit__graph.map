@@ -1,6 +1,7 @@
 <map id="AnalysisGenerator::GeneratorOptions" name="AnalysisGenerator::GeneratorOptions">
-<area shape="rect" id="node1" title=" " alt="" coords="5,71,143,112"/>
-<area shape="rect" id="node2" href="$class_analysis_generator_1_1_full_factorial_options.html" title=" " alt="" coords="200,5,339,47"/>
-<area shape="rect" id="node3" href="$class_analysis_generator_1_1_latin_hypercube_options.html" title=" " alt="" coords="191,71,348,112"/>
-<area shape="rect" id="node4" href="$class_analysis_generator_1_1_robust_design_options.html" title=" " alt="" coords="195,136,343,177"/>
+<area shape="rect" id="Node000001" title="Set of named options of a generator." alt="" coords="96,5,247,45"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_full_factorial_options.html" title="Options of the full factorial generator. It has no options of its own." alt="" coords="5,93,156,133"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="143,57,103,95,99,91,140,53"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_robust_design_options.html" title="Options of the robust design generator." alt="" coords="181,93,343,133"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="203,53,244,91,240,95,199,57"/>
 </map>

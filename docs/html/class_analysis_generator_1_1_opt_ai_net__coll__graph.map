@@ -1,0 +1,9 @@
+<map id="AnalysisGenerator::OptAiNet" name="AnalysisGenerator::OptAiNet">
+<area shape="rect" id="Node000001" title="opt&#45;aiNet: immune network algorithm for multimodal (and single&#45;objective) optimisation." alt="" coords="27,197,177,237"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_algorithm.html" title="Base class of every algorithm: explorers (sampling plans), optimisers and robust design." alt="" coords="5,95,156,135"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="90,148,101,197,95,198,85,149"/>
+<area shape="rect" id="Node000003" href="$class_analysis_generator_1_1_opt_ai_net_parameters.html" title="Parameters of opt&#45;aiNet (de Castro and Timmis, CEC 2002), the optimisation version of aiNet." alt="" coords="181,95,335,135"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="219,144,133,200,130,195,216,140"/>
+<area shape="rect" id="Node000004" href="$class_analysis_generator_1_1_technique_parameters.html" title="Base class of the parameter sets of every technique (explorers, optimisers, robust design)." alt="" coords="177,5,339,45"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="261,59,261,95,255,95,255,59"/>
+</map>

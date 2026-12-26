@@ -1,4 +1,5 @@
 <map id="AnalysisGenerator::RobustDesignGenerator" name="AnalysisGenerator::RobustDesignGenerator">
-<area shape="rect" id="node1" title=" " alt="" coords="5,95,165,136"/>
-<area shape="rect" id="node2" href="$class_analysis_generator_1_1_generator.html" title=" " alt="" coords="17,5,154,47"/>
+<area shape="rect" id="Node000001" title="Robust design generator: builds perturbed samples around a nominal point." alt="" coords="5,93,183,133"/>
+<area shape="rect" id="Node000002" href="$class_analysis_generator_1_1_generator.html" title="Base class of the generators: they produce a matrix of samples from an AnalysisParametersBlock." alt="" coords="19,5,169,45"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="97,59,97,93,91,93,91,59"/>
 </map>
