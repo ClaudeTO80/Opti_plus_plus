@@ -6,7 +6,7 @@ Every technique is an `Algorithm`: it takes a `Problem` (decision variables with
 
 - **Explorers** (sampling plans): Full Factorial and Latin Hypercube (`Explorer`).
 - **Design strategies** (`DesignStrategy`, coded units in [-1, 1]): two-level fractional factorial, face-centred CCF, Box-Behnken, Plackett-Burman, definitive screening (Paley I only), maximin Latin hypercube, and D- and I-optimal designs (`OptimalDesign`). `analysis` (`DesignAnalysis`): OLS by Householder QR, coefficient standard errors and lack of fit with replicates; no p-values yet.
-- **Optimisers**: NSGA-II for real-coded variables (`Nsga2`), AMGA (`Amga`), VAIS (`Vais`), and opt-aiNet for single-objective multimodal problems (`OptAiNet`).
+- **Optimisers**: NSGA-II for real-coded variables (`Nsga2`), binary-coded NSGA-II with bit-flip mutation only (`Nsga2Binary`), AMGA (`Amga`), VAIS (`Vais`), and opt-aiNet for single-objective multimodal problems (`OptAiNet`).
 - **Combinatorial optimisation**: Ant System and Ant Colony System (`AntColony`, `ConstructiveProblem`).
 - **Robust design** (`RobustDesignAlgorithm`).
 

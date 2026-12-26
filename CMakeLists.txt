@@ -210,6 +210,10 @@ target_link_libraries(testBenchmarkFunctions OptiLib)
 add_test(NAME benchmark_functions COMMAND testBenchmarkFunctions)
 
 # Single entry point optimize() (test/test_optimize.cpp).
+add_executable(testNsga2Binary test/test_nsga2_binary.cpp)
+target_link_libraries(testNsga2Binary OptiLib)
+add_test(NAME nsga2_binary COMMAND testNsga2Binary)
+
 add_executable(testOptimize test/test_optimize.cpp)
 target_link_libraries(testOptimize OptiLib)
 add_test(NAME optimize COMMAND testOptimize)
