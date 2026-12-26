@@ -278,3 +278,10 @@ if (OPTIPP_WITH_PERSISTENCE)
 		add_test(NAME persistence COMMAND testPersistence)
 	endif()
 endif()
+
+# External objectives stored in a SQLite session, interrupted and resumed (External.h with Persistence.h, TODO 123).
+if (OPTIPP_WITH_EXTERNAL AND OPTIPP_WITH_PERSISTENCE AND BUILD_TESTING)
+	add_executable(testExternalPersistence test/test_external_persistence.cpp)
+	target_link_libraries(testExternalPersistence OptiExternal OptiPersistence)
+	add_test(NAME external_persistence COMMAND testExternalPersistence)
+endif()
