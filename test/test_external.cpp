@@ -7,11 +7,15 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <unistd.h>
 
 #include "External.h"
 
@@ -120,12 +124,104 @@ static void testFailureModes()
     }
 }
 
+/// Runs one sample with TMPDIR set to @p tmp, restoring the previous value afterwards.
+/// @p threw is set if the evaluation let an exception escape.
+static Evaluation evaluateWithTmpdir(const fs::path& tmp, ExternalSimulatorSpec spec,
+                                     std::vector<std::string>& reasons, bool& threw)
+{
+    const char* old = std::getenv("TMPDIR");
+    const std::string saved = old ? old : "";
+    setenv("TMPDIR", tmp.string().c_str(), 1);
+    spec.onFailure = [&reasons](const std::string& r) { reasons.push_back(r); };
+    Evaluation e;
+    threw = false;
+    try {
+        e = makeExternalFunction(spec)({0.1, 0.1});
+    } catch (...) {
+        threw = true;
+    }
+    if (old) setenv("TMPDIR", saved.c_str(), 1);
+    else unsetenv("TMPDIR");
+    return e;
+}
+
+/// Write errors give a failed sample, never an exception, and the program does not run after them.
+static void testWriteFailures()
+{
+    // 1. Input file cannot be created: its parent folder does not exist. This fails whoever runs the test.
+    {
+        ExternalSimulatorSpec s = analyticSpec();
+        s.inputName = "missing/input.txt";
+        s.arguments = {"-c", "touch ran.txt"};
+        std::vector<std::string> reasons;
+        bool threw = true;
+        const auto e = evaluateWithTmpdir(fs::temp_directory_path(), s, reasons, threw);
+        CHECK(!threw);
+        CHECK(e.failed);
+        CHECK(e.objectives.size() == 2 && std::isnan(e.objectives[0]));
+        CHECK(e.constraints.size() == 1 && std::isnan(e.constraints[0]));
+        CHECK(reasons.size() == 1 && reasons[0].find("cannot write missing/input.txt") != std::string::npos);
+        if (reasons.size() == 1) {
+            // Kept by default: the directory exists, and neither the program nor its logs ran in it.
+            const std::string dir = reasons[0].substr(0, reasons[0].find(':'));
+            CHECK(fs::is_directory(dir));
+            CHECK(!fs::exists(fs::path(dir) / "ran.txt"));
+            CHECK(!fs::exists(fs::path(dir) / "stdout.log"));
+            fs::remove_all(dir);
+        }
+    }
+
+    // 2. Same write error with keepFailedDirectories = false: the directory is removed before returning.
+    {
+        ExternalSimulatorSpec s = analyticSpec();
+        s.inputName = "missing/input.txt";
+        s.keepFailedDirectories = false;
+        std::vector<std::string> reasons;
+        bool threw = true;
+        const auto e = evaluateWithTmpdir(fs::temp_directory_path(), s, reasons, threw);
+        CHECK(!threw && e.failed);
+        CHECK(reasons.size() == 1);
+        if (reasons.size() == 1) CHECK(!fs::exists(reasons[0].substr(0, reasons[0].find(':'))));
+    }
+
+    // 3. The sample directory itself cannot be created: TMPDIR is a regular file, not a folder.
+    {
+        const fs::path blocker = fs::temp_directory_path() / "optipp-test-tmpdir-is-a-file";
+        { std::ofstream(blocker) << "not a folder\n"; }
+        std::vector<std::string> reasons;
+        bool threw = true;
+        const auto e = evaluateWithTmpdir(blocker, analyticSpec(), reasons, threw);
+        fs::remove(blocker);
+        CHECK(!threw);
+        CHECK(e.failed);
+        CHECK(reasons.size() == 1 && reasons[0].rfind("cannot create sample directory", 0) == 0);
+    }
+
+    // 4. A read-only folder as TMPDIR. Root ignores permissions, so this case runs only for other users.
+    if (getuid() != 0) {
+        const fs::path ro = fs::temp_directory_path() / "optipp-test-readonly-tmpdir";
+        fs::create_directory(ro);
+        fs::permissions(ro, fs::perms::owner_read | fs::perms::owner_exec);
+        std::vector<std::string> reasons;
+        bool threw = true;
+        const auto e = evaluateWithTmpdir(ro, analyticSpec(), reasons, threw);
+        fs::permissions(ro, fs::perms::owner_all);
+        fs::remove(ro);
+        CHECK(!threw);
+        CHECK(e.failed);
+        CHECK(reasons.size() == 1 && reasons[0].rfind("cannot create sample directory", 0) == 0);
+    } else {
+        std::printf("SKIP read-only TMPDIR: running as root, permissions do not block writes\n");
+    }
+}
+
 int main()
 {
     testParsing();
     testEndToEnd();
     testConcurrentSamples();
     testFailureModes();
+    testWriteFailures();
     std::printf("%s: %d failed checks\n", failures ? "FAILED" : "OK", failures);
     return failures ? 1 : 0;
 }

@@ -8,8 +8,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <set>
 #include <sstream>
 
@@ -89,21 +91,31 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 	const std::size_t nObj = spec.objectiveKeys.size();
 	const std::size_t nCon = spec.constraintKeys.size();
 	return [spec, nObj, nCon](const std::vector<double>& x) -> Evaluation {
+		// Hook message: "<sample directory>: <reason>", or the reason alone when no directory exists yet.
 		auto fail = [&](const std::string& why, const std::string& dir) {
-			if (spec.onFailure) spec.onFailure(dir + ": " + why);
+			if (spec.onFailure) spec.onFailure(dir.empty() ? why : dir + ": " + why);
 			return failed(nObj, nCon);
 		};
-		TK4CPP::Utility::TempDirectory dir("optipp-sample-");
+
+		// The directory is created here, so a creation error is a failed sample and not an exception.
+		std::optional<TK4CPP::Utility::TempDirectory> sample;
+		try {
+			sample.emplace("optipp-sample-");
+		} catch (const std::exception& ex) {
+			return fail(std::string("cannot create sample directory: ") + ex.what(), "");
+		}
+		TK4CPP::Utility::TempDirectory& dir = *sample;
 		const std::string workdir = dir.path().string();
 		const bool keep = spec.keepFailedDirectories;
 
-		// 1. Input file from the template.
+		// 1. Input file from the template. Opening and closing are both checked: a flush error shows at close.
 		std::string input = spec.inputTemplate;
 		for (std::size_t i = 0; i < x.size(); ++i)
 			replaceAll(input, "{{x" + std::to_string(i) + "}}", formatReal(x[i]));
 		{
 			std::ofstream out(dir.path() / spec.inputName, std::ios::binary);
 			out << input;
+			out.close();
 			if (!out) { if (keep) dir.keep(); return fail("cannot write " + spec.inputName, workdir); }
 		}
 
