@@ -13,6 +13,7 @@ Aggiornato al 2026-12-26. Voci chiuse con ✅ e criterio verificato. Flusso di d
 - `feat/opti-external-integration` → `master`: `OptiExternal` (funzione obiettivo con file, processo e output di testo, Fase 10), sottomodulo TK4CPP al `main` `903c5fe` (PR #6 di TK4CPP: fix dei discendenti, `TempDirectory`).
 - `feat/external-case-tasks` → `master`: più casi per campione in parallelo con `Aggregation` e cancellazione dei processi (voce 120).
 - `feat/external-process-pool` → `master`: test di `ProcessPoolExecutor` con la funzione esterna, timeout e cleanup (voce 124).
+- `feat/external-retention-persistence` → `master` (PR #27): modalità di conservazione delle directory e conservazione per tipo di errore (voce 122), sessione esterna in `SqliteStore` con ripresa e impronta del simulatore (voce 123). CI verde su GCC 13 thread pool Release, GCC 14 oracle, Clang 20 serial Debug, GCC 13 serial Debug.
 
 ## Fase 0 — Libreria Opti_plus_plus
 
