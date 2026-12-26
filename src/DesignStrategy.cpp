@@ -43,10 +43,15 @@ namespace AnalysisGenerator
 		}
 
 		/**
-		 * @brief Shortest nonempty defining word and how many words have that length.
-		 * @details Every nonempty subset of the generators gives a defining word (XOR of the full words). Each
-		 *          generator word contains its own target bit, so no combination is empty.
-		 * @return (0, 0) when there are no generators.
+		 * @brief Length of the shortest nonempty product of @p words, and how many products reach that length.
+		 * @details Each nonempty subset of @p words gives one product, computed as the XOR of the bit masks
+		 *          (a letter occurs in the product when it occurs an odd number of times). Two users:
+		 *          - FractionalFactorial: each generator word contains its own target bit, so no product is
+		 *            empty and the result is the resolution of the design;
+		 *          - BlockedFactorial: the block words contain no target bit, so a product can be empty (the
+		 *            identity). The result is then 0, which means the words are dependent.
+		 *          The function enumerates all 2^n - 1 subsets, so it is meant for the few words of a design.
+		 * @return (0, 0) when @p words is empty; otherwise (length, count) with length 0 for dependent words.
 		 */
 		std::pair<std::size_t, std::size_t> minWordLength(const std::vector<std::uint64_t>& words)
 		{
@@ -61,7 +66,9 @@ namespace AnalysisGenerator
 				const auto low = static_cast<std::size_t>(std::countr_zero(mask));
 				xr[mask] = xr[mask & (mask - 1)] ^ words[low];
 				const auto len = static_cast<std::size_t>(std::popcount(xr[mask]));
-				if (best == 0 || len < best)
+				// 'count == 0' (not 'best == 0') marks "nothing seen yet": a zero-length product must be kept
+				// even when a nonzero word comes after it.
+				if (count == 0 || len < best)
 				{
 					best = len;
 					count = 1;
@@ -790,7 +797,7 @@ namespace AnalysisGenerator
 	}
 
 	BlockedFactorial::BlockedFactorial(std::size_t factors, std::vector<std::string> blockWords)
-		: factors_(factors), words_(blockWords)
+		: factors_(factors)
 	{
 		if (factors_ < 1 || factors_ > maxFactors)
 			throw std::invalid_argument("BlockedFactorial: needs between 1 and " + std::to_string(maxFactors) + " factors");

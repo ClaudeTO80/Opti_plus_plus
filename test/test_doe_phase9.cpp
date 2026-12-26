@@ -887,6 +887,9 @@ static void testBlockedFactorial()
 	// Rejections: a main effect or two-factor interaction confounded with blocks, dependent words, bad words.
 	CHECK(throwsInvalid([] { BlockedFactorial(3, { "AB" }).generate(specFor(3)); }, "confounds"));
 	CHECK(throwsInvalid([] { BlockedFactorial(4, { "ABC", "ABC" }).generate(specFor(4)); }, "dependent"));
+	// Regression: the dependent pair ABC, ABC is found before the nonzero word DEFG, so the zero product
+	// must not be overwritten by a later word length (it used to be accepted, with 4 "blocks" of which 2 are equal).
+	CHECK(throwsInvalid([] { BlockedFactorial(7, { "ABC", "ABC", "DEFG" }).generate(specFor(7)); }, "dependent"));
 	CHECK(throwsInvalid([] { BlockedFactorial(5, { "ABCD", "BCDE" }).generate(specFor(5)); }, "confounds"));
 	CHECK(throwsInvalid([] { BlockedFactorial(3, { "ABZ" }); }, "not a factor"));
 	CHECK(throwsInvalid([] { BlockedFactorial(3, { "AAB" }); }, "repeats"));
