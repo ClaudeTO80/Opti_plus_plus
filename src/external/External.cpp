@@ -194,6 +194,45 @@ namespace
 
 namespace
 {
+	/// FNV-1a, 64 bit, as "fnv1a64:" followed by 16 hexadecimal digits.
+	std::string fnv1aHex(const std::string& bytes)
+	{
+		std::uint64_t h = 14695981039346656037ULL;
+		for (const unsigned char c : bytes) {
+			h ^= c;
+			h *= 1099511628211ULL;
+		}
+		char buf[32];
+		std::snprintf(buf, sizeof buf, "fnv1a64:%016llx", static_cast<unsigned long long>(h));
+		return buf;
+	}
+
+	/// Path of a copied file as the evaluation will see it: relative paths are taken from the current directory.
+	std::filesystem::path resolvedSource(const std::filesystem::path& p)
+	{
+		std::error_code ec;
+		const auto abs = std::filesystem::absolute(p, ec);
+		return ec ? p : abs;
+	}
+
+	/// Digest of the content of @p file, or "unreadable" when it cannot be opened.
+	std::string contentDigest(const std::filesystem::path& file)
+	{
+		std::ifstream in(file, std::ios::binary);
+		if (!in) return "unreadable";
+		std::stringstream buf;
+		buf << in.rdbuf();
+		return fnv1aHex(buf.str());
+	}
+
+	/// Replaces every "{{x<i>}}" in @p text by the i-th value of @p x, formatted as %.17g.
+	std::string fillTemplate(std::string text, const std::vector<double>& x)
+	{
+		for (std::size_t i = 0; i < x.size(); ++i)
+			replaceAll(text, "{{x" + std::to_string(i) + "}}", formatReal(x[i]));
+		return text;
+	}
+
 	/// Outcome of one case: values (objectives then constraints) or the reason of the failure.
 	struct CaseOutcome
 	{
@@ -211,18 +250,35 @@ namespace
 	{
 		CaseOutcome out;
 		// 1. Input file from the template. Opening and closing are both checked: a flush error shows at close.
-		std::string input = inputTemplate;
-		for (std::size_t i = 0; i < x.size(); ++i)
-			replaceAll(input, "{{x" + std::to_string(i) + "}}", formatReal(x[i]));
 		{
 			std::ofstream in(caseDir / spec.inputName, std::ios::binary);
-			in << input;
+			in << fillTemplate(inputTemplate, x);
 			in.close();
 			if (!in) {
-			out.kind = FailureKind::WriteInput;
-			out.error = "cannot write " + spec.inputName;
-			return out;
+				out.kind = FailureKind::WriteInput;
+				out.error = "cannot write " + spec.inputName;
+				return out;
+			}
 		}
+
+		// 1b. Copied files: read from the host, placeholders filled, written into the case directory.
+		for (const CopiedFile& c : spec.copiedFiles) {
+			std::ifstream src(c.source, std::ios::binary);
+			if (!src) {
+				out.kind = FailureKind::ReadSource;
+				out.error = "cannot read " + c.source.string();
+				return out;
+			}
+			std::stringstream text;
+			text << src.rdbuf();
+			std::ofstream dst(caseDir / c.target, std::ios::binary);
+			dst << fillTemplate(text.str(), x);
+			dst.close();
+			if (!dst) {
+				out.kind = FailureKind::WriteCopy;
+				out.error = "cannot write " + c.target;
+				return out;
+			}
 		}
 
 		// 2. Program run in the case directory, output redirected to files there. A stop request kills the program.
@@ -315,6 +371,13 @@ std::string simulatorFingerprint(const ExternalSimulatorSpec& spec)
 	appendField(canon, spec.inputTemplate);
 	appendField(canon, std::to_string(spec.caseTemplates.size()));
 	for (const auto& t : spec.caseTemplates) appendField(canon, t);
+	appendField(canon, std::to_string(spec.copiedFiles.size()));
+	for (const auto& c : spec.copiedFiles) {
+		appendField(canon, c.target);
+		const auto source = resolvedSource(c.source);
+		appendField(canon, source.string());
+		appendField(canon, contentDigest(source));
+	}
 	appendField(canon, spec.inputName);
 	appendField(canon, spec.outputName);
 	appendField(canon, std::to_string(static_cast<int>(spec.outputFormat)));
@@ -324,15 +387,7 @@ std::string simulatorFingerprint(const ExternalSimulatorSpec& spec)
 	appendField(canon, std::to_string(spec.constraintKeys.size()));
 	for (const auto& k : spec.constraintKeys) appendField(canon, k);
 
-	// FNV-1a, 64 bit.
-	std::uint64_t h = 14695981039346656037ULL;
-	for (const unsigned char c : canon) {
-		h ^= c;
-		h *= 1099511628211ULL;
-	}
-	char buf[32];
-	std::snprintf(buf, sizeof buf, "fnv1a64:%016llx", static_cast<unsigned long long>(h));
-	return buf;
+	return fnv1aHex(canon);
 }
 
 void requireSimulator(const std::map<std::string, std::string>& sessionParameters, const ExternalSimulatorSpec& spec)
@@ -348,6 +403,15 @@ void requireSimulator(const std::map<std::string, std::string>& sessionParameter
 
 Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 {
+	for (CopiedFile& c : spec.copiedFiles) {
+		const std::filesystem::path target(c.target);
+		if (c.target.empty() || target.is_absolute() || target.has_root_name() || target.has_root_directory())
+			throw std::invalid_argument("copied file target must be a relative name: '" + c.target + "'");
+		for (const auto& part : target)
+			if (part == "..")
+				throw std::invalid_argument("copied file target must not contain '..': '" + c.target + "'");
+		c.source = resolvedSource(c.source);
+	}
 	const std::size_t nObj = spec.objectiveKeys.size();
 	const std::size_t nCon = spec.constraintKeys.size();
 	return [spec, nObj, nCon](const std::vector<double>& x) -> Evaluation {

@@ -4,6 +4,7 @@
  *        concurrent samples). Needs /bin/sh and awk on the host.
  */
 #include <atomic>
+#include <stdexcept>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -323,6 +324,89 @@ static int sampleDirsIn(const fs::path& tmp)
     return n;
 }
 
+/// Copied files (118): a parameter file is copied from the host with its placeholders filled, and the program
+/// reads that copy instead of the input.
+static void testCopiedFiles()
+{
+    const fs::path dir = fs::temp_directory_path() / "optipp-test-copied-files";
+    fs::create_directories(dir);
+    const fs::path tmpl = dir / "params.template";
+    { std::ofstream(tmpl, std::ios::binary) << "# parameters\nx0={{x0}}\nx1={{x1}}\n"; }
+
+    // Same program as analyticSpec(), but it reads params.txt; the input file holds nothing it needs.
+    std::string awkParams = kAwk;
+    awkParams.replace(awkParams.find("input.txt"), 9, "params.txt");
+    ExternalSimulatorSpec s = analyticSpec();
+    s.arguments = {"-c", awkParams};
+    s.inputTemplate = "unused=1\n";
+    s.copiedFiles = {{tmpl, "params.txt"}};
+    const Evaluation e = makeExternalFunction(s)({0.5, 0.25});
+    CHECK(!e.failed);
+    if (!e.failed && e.objectives.size() == 2) {
+        CHECK(std::fabs(e.objectives[0] - 0.3125) < 1e-12);
+        CHECK(std::fabs(e.objectives[1] - 5.3125) < 1e-12);
+    }
+
+    // The fingerprint follows the content of the source: an edited template is a different simulator.
+    const std::string fp1 = simulatorFingerprint(s);
+    { std::ofstream(tmpl, std::ios::binary) << "# parameters, edited\nx0={{x0}}\nx1={{x1}}\n"; }
+    const std::string fp2 = simulatorFingerprint(s);
+    CHECK(fp1 != fp2);
+
+    // A missing source fails the sample with a read error, and nothing is thrown.
+    ExternalSimulatorSpec missing = s;
+    missing.copiedFiles = {{dir / "absent.template", "params.txt"}};
+    missing.retention = Retention::Never;
+    std::string reason;
+    missing.onFailure = [&](const std::string& why) { reason = why; };
+    const Evaluation m = makeExternalFunction(missing)({0.5, 0.25});
+    CHECK(m.failed);
+    CHECK(reason.find("cannot read") != std::string::npos);
+    CHECK(simulatorFingerprint(missing) != fp2); // an unreadable source is recorded, not ignored
+
+    // Targets that would leave the case directory are refused when the function is built.
+    for (const char* bad : {"../escape.txt", "/abs/escape.txt", ""}) {
+        ExternalSimulatorSpec b = s;
+        b.copiedFiles = {{tmpl, bad}};
+        bool threw = false;
+        try { (void)makeExternalFunction(b); } catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+    }
+    fs::remove_all(dir);
+}
+
+/// Non-cooperative programs (130): a program that ignores SIGTERM and does not watch any stop token must still be
+/// stopped, by the kill of its tree, when a sibling case fails and when its own timeout expires.
+static void testNonCooperativeCases()
+{
+    const std::string ignoreTerm = "trap '' TERM INT; ";
+
+    // Sibling failure: case 0 fails at once, case 1 ignores SIGTERM and would sleep 30 s.
+    ExternalSimulatorSpec sib = analyticSpec();
+    sib.arguments = {"-c", ignoreTerm + "if grep -q fail=1 input.txt; then exit 3; fi; sleep 30; " + std::string(kAwk)};
+    sib.caseTemplates = {"fail=1\nx0={{x0}}\nx1={{x1}}\n", "x0={{x0}}\nx1={{x1}}\n"};
+    sib.retention = Retention::Never;
+    const auto t0 = std::chrono::steady_clock::now();
+    const Evaluation a = makeExternalFunction(sib)({0.3, 0.6});
+    const auto secsA = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    CHECK(a.failed);
+    CHECK(secsA < 10.0);
+
+    // Own timeout: one case, 0.5 s limit, the program ignores SIGTERM and would sleep 30 s.
+    ExternalSimulatorSpec to = analyticSpec();
+    to.arguments = {"-c", ignoreTerm + "sleep 30"};
+    to.timeout = std::chrono::milliseconds(500);
+    to.retention = Retention::Never;
+    std::string reason;
+    to.onFailure = [&](const std::string& why) { reason = why; };
+    const auto t1 = std::chrono::steady_clock::now();
+    const Evaluation b = makeExternalFunction(to)({0.3, 0.6});
+    const auto secsB = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
+    CHECK(b.failed);
+    CHECK(secsB < 10.0);
+    CHECK(reason.find("timeout") != std::string::npos);
+}
+
 /// Retention (122): each row runs one sample in a private TMPDIR and checks whether its directory survived.
 static void testRetention()
 {
@@ -393,6 +477,8 @@ int main()
     testWriteFailures();
     testRetention();
     testCases();
+    testCopiedFiles();
+    testNonCooperativeCases();
     std::printf("%s: %d failed checks\n", failures ? "FAILED" : "OK", failures);
     return failures ? 1 : 0;
 }
