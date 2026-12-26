@@ -24,10 +24,11 @@ jobs:
             cc: gcc-13
             cxx: g++-13
             cmake_args: -DCMAKE_BUILD_TYPE=Release -DOPTIPP_WITH_THREADPOOL=ON
-          # Clang with the default standard library.
-          - name: clang-18 serial Debug
-            cc: clang-18
-            cxx: clang++-18
+          # Clang 20 with libstdc++ 14: libc++ 18 has no std::expected in C++23 mode, and the
+          # TK4CPP::Sampling module used by OptiLib needs it (same choice as TK4CPP's CI).
+          - name: clang-20 serial Debug
+            cc: clang-20
+            cxx: clang++-20
             cmake_args: -DCMAKE_BUILD_TYPE=Debug
           # Oracle test: NSGA-II-cpp needs C++23 <print>, so GCC 14 is required.
           - name: gcc-14 oracle
@@ -47,11 +48,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y g++-14
 
-      - name: Install Clang 18
-        if: startsWith(matrix.name, 'clang-18')
+      - name: Install Clang 20 and libstdc++ 14
+        if: startsWith(matrix.name, 'clang-20')
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-18
+          sudo apt-get install -y clang-20 g++-14 libstdc++-14-dev
 
       - name: Configure
         env:
