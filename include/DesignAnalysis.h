@@ -104,7 +104,7 @@ namespace AnalysisGenerator
 		};
 
 		std::string label;          ///< "1" for the intercept, "A" for a main effect, "AB" for an interaction, "A^2".
-		Kind kind = Kind::Coefficient;
+		Kind kind = Kind::Coefficient; ///< Whether estimate is an effect or a coefficient.
 		double estimate = 0.0;      ///< Effect or coefficient, according to kind.
 		double standardError = 0.0; ///< Standard error of estimate.
 		double tStatistic = 0.0;    ///< estimate / standardError. Zero when both are zero.

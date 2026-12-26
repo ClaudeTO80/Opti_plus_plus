@@ -26,9 +26,10 @@ namespace AnalysisGenerator
 	class ProcessPoolExecutor : public BatchExecutor
 	{
 	public:
+		/// Settings of the pool. Every field has a default except workerExecutable.
 		struct Options
 		{
-			std::filesystem::path workerExecutable;            ///< Program that calls runWorkerIfRequested(). Required.
+			std::filesystem::path workerExecutable;           ///< Program that calls runWorkerIfRequested(). Required.
 			std::size_t workers = 2;                           ///< Maximum number of worker processes running at once (>= 1).
 			std::size_t chunkSize = 64;                        ///< Samples per job (>= 1).
 			std::chrono::milliseconds timeout{ 60000 };        ///< Wall-clock limit of one job; the process is killed after it.
@@ -50,7 +51,9 @@ namespace AnalysisGenerator
 
 		std::vector<Evaluation> evaluate(const Problem& problem, const std::vector<std::vector<double>>& xs) override;
 
+		/// Settings the pool was created with.
 		const Options& options() const { return options_; }
+		/// Counters of the calls made so far.
 		const Stats& stats() const { return stats_; }
 
 	private:

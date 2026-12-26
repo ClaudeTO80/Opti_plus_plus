@@ -1,32 +1,111 @@
 /*!
 @page Optipp_Strategies Strategies
 @section Optipp_StrategiesIntro Introduction
-Opti++ supplies a given set of analysis exploration techniques out of the box. In this pages there is an overall description.
+Opti++ supplies a set of exploration, design and optimisation techniques out of the box. All of them derive from
+@ref AnalysisGenerator::Algorithm and share the same contract: @c Algorithm::run() validates the
+parameters against the problem (an invalid value throws @c std::invalid_argument naming the parameter), then
+evaluates the points and returns an @ref AnalysisGenerator::Result. Each algorithm exposes its parameters as
+@c options, so a run is configured as in the @ref Optipp_IntroPage "quick start".
 
-@section Optipp_DoE Design Of Experiment (DOE)
-Design Of Experiment (DOE) is a set of techiniques devoted to exploration of variables spaces. Such strategy can be used when an exploration of
-design space is required or when any optimization strategy could not be applied (i.e. when evaluation of objective function is too much time consuming).
-Opti++ has two DOE techniques: Full Factorial and Latin hypercube.
+@section Optipp_Optimisers Optimisers
+- @ref AnalysisGenerator::Nsga2 "Nsga2": NSGA-II for real-coded variables, with non-dominated sorting, crowding distance,
+  simulated binary crossover, polynomial mutation and constrained dominance.
+- @ref AnalysisGenerator::Nsga2Binary "Nsga2Binary": NSGA-II for binary-coded variables. Mutation is bit-flip only.
+- @ref AnalysisGenerator::Amga "Amga": archive-based micro genetic algorithm for real-coded problems, with nearest-neighbour
+  pruning of an external archive of non-dominated points.
+- @ref AnalysisGenerator::Vais "Vais": vector artificial immune system (Freschi and Repetto), with the parameters of their paper as defaults.
+- @ref AnalysisGenerator::OptAiNet "OptAiNet": artificial immune network for single-objective multimodal problems. Its
+  mutation and affinity work in the normalised box [0, 1]^n, and it constrains the search with feasibility rules
+  instead of penalties; @c Result::pareto lists every memory cell.
+- @ref AnalysisGenerator::AntColony "AntColony": Ant System and Ant Colony System for combinatorial problems, defined through
+  @ref AnalysisGenerator::ConstructiveProblem.
+- @ref AnalysisGenerator::RobustDesignAlgorithm "RobustDesignAlgorithm": wraps another algorithm and perturbs its Pareto points. The mean
+  of the objectives is in @c Result::f and their standard deviation in
+  @c Result::fStd.
+
+@section Optipp_Explorers Exploration and design of experiments (DOE)
+Design of experiments is used to explore a variable space when an optimisation cannot be applied, for instance
+when one evaluation of the objective is very expensive. @ref AnalysisGenerator::Explorer runs a sampling plan on a
+problem. Its method is one of @c FullFactorial, @c LatinHypercube and @c RandomSampling.
 
 @subsection Optipp_DoE_FullFactorial Full Factorial
-Full factorial is the simplest possible available DOE techinique. It just creates a grid on each variable. Than a matrix is creating crossing each node
-of the grid with any other. Such technique is appliable when it is possible performing a medium or large set of analyses.
-An example image is available in below image. In such example there are two variables, X1 and X2. X1 domain interval is 
-splitted into 14 nodes. X2 is domain interval is splitted into 6 nodes. Final matrix of full factorial DOE analysis is made by 16x6= 96 samples. 
-For each variable it is possible to define grid elements both via equispatial splitting of domain interval or with an explicit list of values.
+Full factorial is the simplest DOE technique. It creates a grid on each variable, then crosses each node of the grid
+with every node of the other variables. It is suitable when a medium or large set of analyses can be performed.
+An example is shown in the image below. There are two variables, X1 and X2. The domain of X1 is split into 14 nodes
+and the domain of X2 into 6 nodes, so the full factorial design has 16 x 6 = 96 samples.
+For each variable the grid can be defined either by equally spaced splitting of the domain or by an explicit list of values.
 
-@htmlonly <style>div.image img[src="FullFactorial.png"]{width:500px;}</style> @endhtmlonly 
-@image html FullFactorial.png "Example of full factorial discretization" 
+@htmlonly <style>div.image img[src="FullFactorial.png"]{width:500px;}</style> @endhtmlonly
+@image html FullFactorial.png "Example of full factorial discretization"
 
 @subsection Optipp_DoE_LatinHypercube Latin Hypercube
-Latin Hypercube is always based on discretization of each variables domain interval. But it is preliminary chosen the number of total samples (let's say <i>N</i>). 
-Later each variable's domain interval is split into <i>N</i> intervals (i.e. <i>N+1</i> nodes). Finally it is randomly chosen a set of sub intervals. 
-Choices are performed in oreder to avoid repetition of any variable's interval. Such technique is appliable when it is not possible performing a 
-medium or large set of analyses and a wide exploration is required.
-Taking as an example the image below, it was set <i>N=8</i>. For each 
-variable was created a set of 9 grid elements. Finally it was chose a set of 9 variables sets in order to respect constraint of not repetition. 
+Latin hypercube starts from a discretisation of each variable domain, and the number of samples N is chosen first.
+Each domain is split into N intervals (N+1 nodes). Then a set of sub-intervals is chosen at random, without
+repeating any interval of a variable. It is suitable when a medium or large set of analyses cannot be performed and a
+wide exploration is needed.
+In the image below N = 8: each variable has 9 grid elements, and 9 combinations are selected without repetitions.
 
-@htmlonly <style>div.image img[src="LatinHypercube.png"]{width:500px;}</style> @endhtmlonly 
-@image html LatinHypercube.png "Example of latin hypercube discretization" 
+@htmlonly <style>div.image img[src="LatinHypercube.png"]{width:500px;}</style> @endhtmlonly
+@image html LatinHypercube.png "Example of latin hypercube discretization"
+
+@subsection Optipp_DoE_Strategies Design strategies in coded units
+@ref AnalysisGenerator::DesignStrategy designs work in coded units: every entry of the design lies in [-1, 1], where
+-1 is the lower bound and +1 the upper bound of the factor. A @ref AnalysisGenerator::DesignSpec describes the
+experiment (factors, goal, model terms, run budget and constraints), and @c toPhysical() maps the
+coded design onto the bounds of the problem. The available strategies are:
+
+- @ref AnalysisGenerator::FractionalFactorial "FractionalFactorial": two-level fractional factorial 2^(k-p), with its resolution taken from
+  the defining words.
+- @ref AnalysisGenerator::CentralCompositeFaced "CentralCompositeFaced": face-centred central composite design.
+- @ref AnalysisGenerator::BoxBehnken "BoxBehnken": Box-Behnken design.
+- @ref AnalysisGenerator::PlackettBurman "PlackettBurman": Plackett-Burman screening designs.
+- @ref AnalysisGenerator::DefinitiveScreening "DefinitiveScreening": definitive screening designs. Only the Paley I construction is implemented.
+- @ref AnalysisGenerator::MaximinLatinHypercube "MaximinLatinHypercube": Latin hypercube improved by a local search on the maximin distance
+  between runs, or on the Morris-Mitchell phi_p criterion.
+- @ref AnalysisGenerator::SobolSequence "SobolSequence": Sobol low-discrepancy sequence.
+- @ref AnalysisGenerator::TaguchiArray "TaguchiArray": standard orthogonal arrays L8, L9 and L12.
+- @ref AnalysisGenerator::BlockedFactorial "BlockedFactorial": factorial design split into blocks; the block of each run is stored in
+  @c DesignMatrix::group.
+- @ref AnalysisGenerator::SplitPlotFactorial "SplitPlotFactorial": split-plot factorial design; the whole plot of each run is stored in
+  @c DesignMatrix::group.
+- @ref AnalysisGenerator::OptimalDesign "OptimalDesign": D-optimal (@c OptimalityCriterion::D) and I-optimal
+  (@c OptimalityCriterion::I) designs. They accept discrete factors too.
+
+@c recommend() ranks the strategies compatible with a specification, by goal, run budget and
+constraints. @c byName() returns a strategy from its identifier. An @ref AnalysisGenerator::Explorer
+can use any strategy, with a run budget and optional centre points.
+
+@subsection Optipp_DoE_Analysis Analysis of the results
+The functions in @c DesignAnalysis.h fit a linear model with ordinary least squares, computed by Householder QR.
+It reports, for each term, the estimate (as an effect or as a coefficient), its standard error, the t statistic and
+its two-sided p-value (@ref AnalysisGenerator::TermEstimate). @c lackOfFit() tests the model
+against the pure error, which needs replicated runs, and @c anova() returns the ANOVA table as
+a list of @ref AnalysisGenerator::AnovaRow.
+
+@section Optipp_Executors Executors: serial, threads and processes
+Every algorithm evaluates its batches in process by default. A batch can instead be delegated to a
+@ref AnalysisGenerator::BatchExecutor, installed with @c Algorithm::setExecutor() or passed to
+@c optimize(). @ref AnalysisGenerator::ProcessPoolExecutor evaluates the points in worker
+processes (requires @c OPTIPP_WITH_PROCESSPOOL). A worker is an ordinary program that calls
+@c runWorkerIfRequested() at the start of @c main, and it exchanges jobs and results through JSON files with a fixed
+schema. A point that makes a worker crash or time out is isolated and reported as failed.
+
+@section Optipp_External External simulators
+With @c OPTIPP_WITH_EXTERNAL, @ref AnalysisGenerator::makeExternalFunction turns an external program into the
+objective function of a @ref AnalysisGenerator::Problem. For each sample the function:
+- creates a private directory and writes an input file from a template, where "{{x&lt;i&gt;}}" is replaced by the i-th variable;
+- runs the program in that directory, with a timeout and without a shell;
+- reads the output in the format chosen by @ref AnalysisGenerator::OutputFormat (key/value lines, CSV or JSON) and takes
+  the requested objective and constraint keys.
+
+Any failure marks the sample as failed and nothing is thrown to the caller. Several cases of the same program can run
+concurrently for each sample, and their objectives are combined with @ref AnalysisGenerator::Aggregation. Which sample
+directories are kept is set by @ref AnalysisGenerator::Retention and, per failure type, by
+@ref AnalysisGenerator::FailureKind. The function can be evaluated concurrently, both in threads and in worker processes.
+
+@section Optipp_Persistence Persistence
+With @c OPTIPP_WITH_PERSISTENCE, @c Persistence::SqliteStore keeps several sessions in one
+SQLite3 database, each with its own parameters. @c Persistence::SqliteStore::evaluate() evaluates
+the pending samples of a session, so an interrupted run resumes from where it stopped. When no sample is pending it
+recomputes and stores the Pareto front. A stored session can be reloaded with its complete dataset.
 */
-
