@@ -12,6 +12,7 @@ Aggiornato al 2026-12-26. Voci chiuse con ✅ e criterio verificato. Flusso di d
 - `feat/phase3-process-pool` → `master`: esecuzione distribuita senza rete (`Wire`, `runWorkerIfRequested`, `ProcessPoolExecutor`, `BatchExecutor` / `Algorithm::setExecutor`), voci 24–26.
 - `feat/opti-external-integration` → `master`: `OptiExternal` (funzione obiettivo con file, processo e output di testo, Fase 10), sottomodulo TK4CPP al `main` `903c5fe` (PR #6 di TK4CPP: fix dei discendenti, `TempDirectory`).
 - `feat/external-case-tasks` → `master`: più casi per campione in parallelo con `Aggregation` e cancellazione dei processi (voce 120).
+- `feat/external-process-pool` → `master`: test di `ProcessPoolExecutor` con la funzione esterna, timeout e cleanup (voce 124).
 
 ## Fase 0 — Libreria Opti_plus_plus
 
