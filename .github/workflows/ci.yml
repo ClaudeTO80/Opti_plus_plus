@@ -30,6 +30,13 @@ jobs:
             cc: clang-20
             cxx: clang++-20
             cmake_args: -DCMAKE_BUILD_TYPE=Debug
+          # External programs and persistence (SQLite3 through SOCI, JSON/XML/DB). libxml2 comes from the system;
+          # SOCI and its fmt submodule are checked out by the recursive submodule checkout.
+          - name: gcc-13 persistence external Debug
+            cc: gcc-13
+            cxx: g++-13
+            cmake_args: -DCMAKE_BUILD_TYPE=Debug -DOPTIPP_WITH_EXTERNAL=ON -DOPTIPP_WITH_PERSISTENCE=ON
+            install_libxml2: true
           # Oracle test: NSGA-II-cpp needs C++23 <print>, so GCC 14 is required.
           - name: gcc-14 oracle
             cc: gcc-14
@@ -47,6 +54,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-14
+
+      - name: Install libxml2 headers
+        if: matrix.install_libxml2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-dev
 
       - name: Install Clang 20 and libstdc++ 14
         if: startsWith(matrix.name, 'clang-20')
