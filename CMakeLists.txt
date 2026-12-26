@@ -257,6 +257,12 @@ if (OPTIPP_WITH_EXTERNAL)
 	endif()
 endif()
 
+if (OPTIPP_WITH_PROCESSPOOL AND OPTIPP_WITH_EXTERNAL AND BUILD_TESTING)
+	add_executable(testProcessPoolExternal test/test_process_pool_external.cpp)
+	target_link_libraries(testProcessPoolExternal OptiExternal)
+	add_test(NAME process_pool_external COMMAND testProcessPoolExternal)
+endif()
+
 if (OPTIPP_WITH_PERSISTENCE)
 	file(GLOB OptiPersistence_src "src/persistence/*.cpp")
 	add_library(OptiPersistence STATIC ${OptiPersistence_src})
