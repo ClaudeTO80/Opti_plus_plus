@@ -58,6 +58,9 @@ namespace AnalysisGenerator
 	{
 		std::vector<std::vector<double>> coded;  ///< One row per run, one column per factor.
 		std::size_t resolution = 0;              ///< Resolution of a fractional design (0 when not applicable).
+		/// Group of each run: the index of its block in a blocked design, or the index of its whole plot in a
+		/// split-plot design (whole plots numbered from 0 in run order). Empty when the design has no grouping.
+		std::vector<std::size_t> group;
 
 		std::size_t runs() const { return coded.size(); }
 	};
@@ -204,19 +207,37 @@ namespace AnalysisGenerator
 	class MaximinLatinHypercube : public DesignStrategy
 	{
 	public:
+		/// Space-filling criterion the local search optimises.
+		enum class Criterion
+		{
+			MaxMin,  ///< Maximise the minimum distance between runs.
+			PhiP     ///< Minimise the Morris-Mitchell phi_p criterion (see phiP()).
+		};
+
 		/**
-		 * @param runs      Runs of the Latin hypercube, centre points excluded. Must be at least 2.
-		 * @param seed      Seed of the random generator.
-		 * @param restarts  Number of random starts, at least 1.
-		 * @throws std::invalid_argument if runs < 2 or restarts == 0.
+		 * @param runs         Runs of the Latin hypercube, centre points excluded. Must be at least 2.
+		 * @param seed         Seed of the random generator.
+		 * @param restarts     Number of random starts, at least 1.
+		 * @param criterion    Criterion of the local search. MaxMin is the default.
+		 * @param phiExponent  Exponent p of phi_p, used only by Criterion::PhiP. Must be positive and finite.
+		 *                     Large values (for example 50) approximate the max-min criterion.
+		 * @throws std::invalid_argument if runs < 2, restarts == 0, or phiExponent is not positive and finite.
 		 */
-		MaximinLatinHypercube(std::size_t runs, std::uint32_t seed = 1, std::size_t restarts = 20);
+		MaximinLatinHypercube(std::size_t runs, std::uint32_t seed = 1, std::size_t restarts = 20,
+		                      Criterion criterion = Criterion::MaxMin, double phiExponent = 50.0);
 
 		std::string name() const override { return "maximin-latin-hypercube"; }
 		std::string incompatibility(const DesignSpec& spec) const override;
 
 		/// Minimum Euclidean distance between two runs of @p rows (coded units). Zero for fewer than two rows.
 		static double minimumDistance(const std::vector<std::vector<double>>& rows);
+
+		/**
+		 * @brief Morris-Mitchell criterion phi_p = (sum over pairs of d_ij^(-p))^(1/p), lower is better.
+		 * @details Computed as dmin^-1 * (sum (dmin / d_ij)^p)^(1/p) to avoid overflow for large p.
+		 *          Returns +infinity when two runs coincide. Zero for fewer than two rows.
+		 */
+		static double phiP(const std::vector<std::vector<double>>& rows, double p);
 
 	protected:
 		DesignMatrix build(const DesignSpec& spec) const override;
@@ -225,6 +246,8 @@ namespace AnalysisGenerator
 		std::size_t runs_;
 		std::uint32_t seed_;
 		std::size_t restarts_;
+		Criterion criterion_;
+		double phiExponent_;
 	};
 
 	/**
@@ -252,6 +275,128 @@ namespace AnalysisGenerator
 
 	private:
 		std::size_t runs_;
+	};
+
+	/**
+	 * @brief Orthogonal arrays of Taguchi: L8 (2 levels, up to 7 factors), L9 (3 levels, up to 4 factors) and
+	 *        L12 (2 levels, up to 11 factors).
+	 * @details Each array is an orthogonal array of strength 2: for every pair of columns every level pair appears
+	 *          equally often. The arrays are built from explicit constructions, not copied from a table:
+	 *          L8 from the Walsh functions on 3 bits, L9 from the projective points of Z_3^2, L12 from the
+	 *          Plackett-Burman N = 12 rows. Their row order and column labelling can differ from the printed
+	 *          Taguchi catalogue; the orthogonality is verified by the tests.
+	 *          Two-level arrays set every factor to a bound in each run, so they need extremeCornersAllowed = true.
+	 *          Three-level factors take coded values -1, 0, +1 (lower bound, centre, upper bound).
+	 */
+	class TaguchiArray : public DesignStrategy
+	{
+	public:
+		/// Table of the array.
+		enum class Table
+		{
+			L8,
+			L9,
+			L12
+		};
+
+		explicit TaguchiArray(Table table);
+
+		std::string name() const override;
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// Runs of the array, centre points excluded.
+		std::size_t runs() const;
+		/// Columns available, that is the largest number of factors the array can hold.
+		std::size_t columns() const;
+		/// Levels per column: 2 or 3.
+		std::size_t levels() const;
+
+		/**
+		 * @brief Column that carries the interaction of columns @p i and @p j (both 0-based), for L8.
+		 * @details In L8 the product of two columns is the column whose 1-based index is the XOR of the two
+		 *          1-based indices, so the interaction is aliased with that column. Only L8 has this rule.
+		 * @throws std::logic_error for L9 and L12, where no such column table is given here.
+		 * @throws std::out_of_range if i or j is not a column of the array, or i == j.
+		 */
+		std::size_t interactionColumn(std::size_t i, std::size_t j) const;
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+
+	private:
+		Table table_;
+	};
+
+	/**
+	 * @brief Blocked two-level full factorial: 2^k runs split into 2^b blocks by b block generators.
+	 * @details Each block word is a product of base letters (A, B, ...), like the generators of FractionalFactorial,
+	 *          for example {"ABC"}. The block of a run is the vector of signs of the block words, read as a binary
+	 *          number. Every nonempty product of block words is confounded with the block, so it must have at
+	 *          least three letters: a main effect or a two-factor interaction confounded with blocks would make
+	 *          it impossible to estimate them. Dependent block words are rejected for the same reason.
+	 *          Centre points, if any, are distributed over the blocks in turn, so block sizes can differ by one.
+	 */
+	class BlockedFactorial : public DesignStrategy
+	{
+	public:
+		/**
+		 * @param factors     Number k of factors, between 1 and 20.
+		 * @param blockWords  Block generators, one per block bit. Possibly empty (a single block).
+		 * @throws std::invalid_argument if a word is malformed (letters outside the factors, repeated letters, empty).
+		 *         Confounding with main effects or two-factor interactions, and dependent words, are reported by
+		 *         incompatibility(), since they depend on the factor count checked there.
+		 */
+		BlockedFactorial(std::size_t factors, std::vector<std::string> blockWords);
+
+		std::string name() const override { return "blocked-factorial"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// Number of blocks, 2^b.
+		std::size_t blocks() const { return std::size_t(1) << masks_.size(); }
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+
+	private:
+		std::size_t factors_;
+		std::vector<std::uint64_t> masks_;  ///< Letters of each block word, bit j is letter 'A' + j.
+		std::vector<std::string> words_;
+	};
+
+	/**
+	 * @brief Split-plot full factorial with hard-to-change factors.
+	 * @details The first @p hardFactors factors are set once per whole plot; the remaining @p easyFactors are reset
+	 *          for every run inside a whole plot. The design is 2^h whole plots, each holding the full 2^e subplot
+	 *          factorial, so it has 2^(h+e) runs. Whole plots and the runs inside each are shuffled with a seed,
+	 *          and the output lists the runs in that order, contiguous per whole plot (group = whole plot).
+	 *          Centre points are not supported: a centre run would belong to one whole plot only. The design only
+	 *          describes the runs: analysing it needs a mixed model with whole-plot and subplot error terms, which
+	 *          DesignAnalysis (plain OLS) does not provide.
+	 */
+	class SplitPlotFactorial : public DesignStrategy
+	{
+	public:
+		/**
+		 * @param hardFactors  Hard-to-change factors h, at least 1.
+		 * @param easyFactors  Easy-to-change factors e, at least 1.
+		 * @param seed         Seed of the run randomisation.
+		 * @throws std::invalid_argument if h == 0, e == 0, or h + e > 20.
+		 */
+		SplitPlotFactorial(std::size_t hardFactors, std::size_t easyFactors, std::uint32_t seed = 1);
+
+		std::string name() const override { return "split-plot-factorial"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// Number of whole plots, 2^h.
+		std::size_t wholePlots() const { return std::size_t(1) << hardFactors_; }
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+
+	private:
+		std::size_t hardFactors_;
+		std::size_t easyFactors_;
+		std::uint32_t seed_;
 	};
 
 	/**
@@ -286,9 +431,10 @@ namespace AnalysisGenerator
 
 	/**
 	 * @brief Strategy with a fixed name: "central-composite-faced", "box-behnken", "plackett-burman",
-	 *        "definitive-screening", "d-optimal" or "i-optimal".
-	 * @throws std::invalid_argument for any other name. Fractional designs need explicit generators, and maximin
-	 *         Latin hypercubes need a run count (use the constructor).
+	 *        "definitive-screening", "taguchi-l8", "taguchi-l9", "taguchi-l12", "d-optimal" or "i-optimal".
+	 * @throws std::invalid_argument for any other name. Fractional and blocked designs need explicit generators,
+	 *         maximin Latin hypercubes need a run count, and split-plot designs need the factor split (use the
+	 *         constructors).
 	 */
 	std::shared_ptr<const DesignStrategy> byName(const std::string& name);
 }

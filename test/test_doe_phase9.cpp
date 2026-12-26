@@ -1,11 +1,15 @@
 // Tests of the phase 9 DOE extensions: Plackett-Burman, definitive screening, maximin Latin hypercube, Sobol sequence,
 // D- and I-optimal designs, and the regression analysis (OLS, coefficient errors, lack of fit).
 // Plain executable: returns 0 when every check passes.
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <iostream>
+#include <limits>
+#include <map>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 #include "DesignAnalysis.h"
 #include "DesignStrategy.h"
@@ -33,6 +37,23 @@ static bool throwsInvalid(const function<void()>& fn, const string& fragment)
 		fn();
 	}
 	catch (const invalid_argument& e)
+	{
+		return string(e.what()).find(fragment) != string::npos;
+	}
+	catch (...)
+	{
+	}
+	return false;
+}
+
+// Returns true when @p fn throws any std::exception whose message contains @p fragment.
+static bool throwsAny(const function<void()>& fn, const string& fragment)
+{
+	try
+	{
+		fn();
+	}
+	catch (const exception& e)
 	{
 		return string(e.what()).find(fragment) != string::npos;
 	}
@@ -533,8 +554,424 @@ static void testLackOfFit()
 	}
 }
 
+// ---------------------------------------------------------------- Extensions: F and t tails, ANOVA, effects (110)
+
+// |a - b| within a relative tolerance (absolute for values near zero).
+static bool near(double a, double b, double rel)
+{
+	return std::fabs(a - b) <= rel * std::max(std::fabs(b), 1e-300) + 1e-14;
+}
+
+// Oracle: scipy.stats.f.sf and scipy.stats.t.sf (values to 15 significant digits).
+static void testFAndTTails()
+{
+	struct Case { double f, d1, d2, p; };
+	const Case cases[] = {
+		{ 19.0, 2, 2, 0.05 },
+		{ 3.478, 1, 20, 0.0769316478481465 },
+		{ 2.5, 5, 12, 0.0898241536049356 },
+		{ 771.4285714, 2, 2, 0.00129461808771203 },
+		{ 0.7, 3, 7, 0.581249678905587 },
+		{ 12.0, 10, 40, 3.26107496562145e-09 },
+		{ 1e-3, 4, 30, 0.999997869887471 },
+	};
+	for (const auto& c : cases)
+		CHECK(near(fSurvival(c.f, c.d1, c.d2), c.p, 1e-9));
+
+	// Closed form for d1 = 2: P(F > f) = (1 + 2 f / d2)^(-d2/2).
+	CHECK(near(fSurvival(5.0, 2, 7), std::pow(1.0 + 2.0 * 5.0 / 7.0, -3.5), 1e-10));
+
+	CHECK(fSurvival(-1.0, 3, 7) == 1.0);
+	CHECK(fSurvival(std::numeric_limits<double>::infinity(), 3, 7) == 0.0);
+	CHECK(throwsInvalid([] { fSurvival(1.0, 0, 5); }, "degrees of freedom"));
+
+	const double tCases[][3] = {
+		{ 2.0, 5, 0.101939478829858 },
+		{ 0.3, 12, 0.769310474088252 },
+		{ -3.1, 20, 0.00564487693912417 },
+		{ 10.0, 3, 0.00212839905841415 },
+		{ 1.2, 100, 0.232974567218242 },
+	};
+	for (const auto& c : tCases)
+		CHECK(near(tTwoSidedP(c[0], c[1]), c[2], 1e-9));
+	CHECK(tTwoSidedP(0.0, 9) == 1.0);
+	CHECK(tTwoSidedP(std::numeric_limits<double>::infinity(), 9) == 0.0);
+	CHECK(throwsInvalid([] { tTwoSidedP(1.0, 0.0); }, "degrees of freedom"));
+}
+
+// Dataset of a 2^3 design with two centre runs (10 runs, 7 model terms, one replicated point).
+// Oracle: numpy.linalg.lstsq and scipy, see the values below.
+static void regressionFixture(Matrix& coded, std::vector<double>& y)
+{
+	coded.clear();
+	for (double a : { -1.0, 1.0 })
+		for (double b : { -1.0, 1.0 })
+			for (double c : { -1.0, 1.0 })
+				coded.push_back({ a, b, c });
+	coded.push_back({ 0.0, 0.0, 0.0 });
+	coded.push_back({ 0.0, 0.0, 0.0 });
+	y = { 3.1, 5.2, 4.0, 7.9, 2.2, 4.8, 3.6, 9.4, 4.4, 4.1 };
+}
+
+static void testEffectsAndAnova()
+{
+	Matrix coded;
+	std::vector<double> y;
+	regressionFixture(coded, y);
+
+	const auto X = modelMatrix(coded, ModelTerms::LinearInteractions);
+	const OlsFit fit = fitOls(X, y);
+	// Oracle (numpy): coefficients 1, A, B, C, AB, AC, BC; SSE 1.251; SST 43.261; df residual 3.
+	const double coef[] = { 4.87, -0.025, 1.2, 1.8, 0.3, 0.3, 0.625 };
+	for (std::size_t j = 0; j < 7; ++j)
+		CHECK(near(fit.coefficients[j], coef[j], 1e-10));
+	CHECK(near(fit.sse, 1.251, 1e-10));
+	CHECK(near(fit.sst, 43.261, 1e-10));
+	CHECK(fit.dfResidual == 3);
+
+	const auto terms = termEstimates(coded, fit, ModelTerms::LinearInteractions);
+	CHECK(terms.size() == 7);
+	const char* labels[] = { "1", "A", "B", "C", "AB", "AC", "BC" };
+	for (std::size_t j = 0; j < terms.size() && j < 7; ++j)
+		CHECK(terms[j].label == labels[j]);
+
+	// Oracle: two-sided t p-values of the coefficients (numpy SE, scipy t.sf), in column order.
+	const double pv[] = { 0.000161564454718564, 0.919719163971185, 0.013415615562026, 0.00425230558306641,
+	                      0.280286600969811, 0.280286600969811, 0.0714872724647209 };
+	for (std::size_t j = 0; j < terms.size() && j < 7; ++j)
+		CHECK(near(terms[j].pValue, pv[j], 1e-8));
+
+	// Effects are twice the coefficients for the linear and interaction terms; the intercept is not scaled.
+	CHECK(terms[0].kind == TermEstimate::Kind::Coefficient);
+	CHECK(near(terms[0].estimate, 4.87, 1e-10));
+	CHECK(terms[1].kind == TermEstimate::Kind::Effect);
+	CHECK(near(terms[1].estimate, -0.05, 1e-10));
+	CHECK(near(terms[2].estimate, 2.4, 1e-10));
+	CHECK(near(terms[3].estimate, 3.6, 1e-10));
+	CHECK(near(terms[6].estimate, 1.25, 1e-10));
+	CHECK(near(terms[2].standardError, 2.0 * fit.standardErrors[2], 1e-12));
+	// The t statistic is unchanged by the scaling: effect / (2 SE) = coefficient / SE.
+	CHECK(near(terms[2].tStatistic, 1.2 / (fit.standardErrors[2]), 1e-10));
+
+	// ANOVA with replicates: Model, Residual, Lack of fit, Pure error, Total.
+	const auto table = anova(coded, y, ModelTerms::LinearInteractions);
+	CHECK(table.size() == 5);
+	if (table.size() == 5)
+	{
+		CHECK(table[0].source == "Model" && table[0].df == 6);
+		CHECK(near(table[0].ss, 42.01, 1e-10));
+		CHECK(near(table[0].fStatistic, 16.7905675459632, 1e-9));
+		CHECK(near(table[0].pValue, 0.0207750584597306, 1e-8));
+		CHECK(table[1].source == "Residual" && table[1].df == 3);
+		CHECK(near(table[1].ss, 1.251, 1e-10));
+		CHECK(table[2].source == "Lack of fit" && table[2].df == 2);
+		CHECK(near(table[2].ss, 1.206, 1e-10));
+		CHECK(near(table[2].fStatistic, 13.3999999999999, 1e-9));
+		CHECK(near(table[2].pValue, 0.189660810452721, 1e-8));
+		CHECK(table[3].source == "Pure error" && table[3].df == 1);
+		CHECK(near(table[3].ss, 0.045, 1e-9));
+		CHECK(table[4].source == "Total" && table[4].df == 9);
+		CHECK(near(table[4].ss, 43.261, 1e-10));
+		// Identities of the table: Model + Residual = Total, Lack of fit + Pure error = Residual.
+		CHECK(near(table[0].ss + table[1].ss, table[4].ss, 1e-10));
+		CHECK(near(table[2].ss + table[3].ss, table[1].ss, 1e-10));
+	}
+
+	// Without replicates the Lack of fit rows are absent, the regression test stays.
+	Matrix factorial;
+	std::vector<double> yf;
+	for (double a : { -1.0, 1.0 })
+		for (double b : { -1.0, 1.0 })
+			for (double c : { -1.0, 1.0 })
+				factorial.push_back({ a, b, c });
+	yf = { 1.0, 2.0, 3.0, 5.0, 2.5, 4.0, 4.5, 8.0 };
+	const auto plain = anova(factorial, yf, ModelTerms::Linear);
+	CHECK(plain.size() == 3);
+	CHECK(plain.size() == 3 && plain[0].source == "Model" && plain[1].source == "Residual" &&
+	      plain[2].source == "Total");
+
+	CHECK(throwsInvalid([] { termEstimates({}, OlsFit{}, ModelTerms::Linear); }, "at least one run"));
+}
+
+// ---------------------------------------------------------------- Maximin LHS: phi_p criterion (112)
+
+static void testPhiPCriterion()
+{
+	// Two runs at distance 0.5: phi_p = (0.5^-p)^(1/p) = 2 for every p.
+	CHECK(near(MaximinLatinHypercube::phiP({ { 0.0 }, { 0.5 } }, 5.0), 2.0, 1e-12));
+	// Three points on a line at 0, 1, 3 with p = 2: distances 1, 3, 2, so phi = sqrt(1 + 1/9 + 1/4) = 7/6.
+	CHECK(near(MaximinLatinHypercube::phiP({ { 0.0 }, { 1.0 }, { 3.0 } }, 2.0), 7.0 / 6.0, 1e-12));
+	CHECK(std::isinf(MaximinLatinHypercube::phiP({ { 0.0, 0.0 }, { 0.0, 0.0 } }, 10.0)));
+	CHECK(MaximinLatinHypercube::phiP({ { 0.3 } }, 10.0) == 0.0);
+
+	CHECK(throwsInvalid([] { MaximinLatinHypercube(5, 1, 1, MaximinLatinHypercube::Criterion::PhiP, 0.0); },
+	                    "exponent"));
+	CHECK(throwsInvalid([] { MaximinLatinHypercube(5, 1, 1, MaximinLatinHypercube::Criterion::PhiP,
+	                                              std::numeric_limits<double>::quiet_NaN()); },
+	                    "exponent"));
+
+	// The phi_p search keeps the Latin property, and more restarts never give a worse design (the first start is
+	// shared, so the best of 20 is at least as good as the first start alone).
+	DesignSpec spec = specFor(3);
+	const auto one = MaximinLatinHypercube(10, 7, 1, MaximinLatinHypercube::Criterion::PhiP, 50.0).generate(spec);
+	const auto many = MaximinLatinHypercube(10, 7, 20, MaximinLatinHypercube::Criterion::PhiP, 50.0).generate(spec);
+	CHECK(many.runs() == 10);
+	CHECK(MaximinLatinHypercube::phiP(many.coded, 50.0) <= MaximinLatinHypercube::phiP(one.coded, 50.0) + 1e-12);
+	for (std::size_t j = 0; j < 3; ++j)
+	{
+		std::vector<int> seen(10, 0);
+		for (const auto& row : many.coded)
+			++seen[stratum(row[j], 10)];
+		for (int c : seen)
+			CHECK(c == 1);
+	}
+	// Determinism: same seed, same design.
+	const auto again = MaximinLatinHypercube(10, 7, 20, MaximinLatinHypercube::Criterion::PhiP, 50.0).generate(spec);
+	CHECK(again.coded == many.coded);
+}
+
+// ---------------------------------------------------------------- Taguchi arrays (113)
+
+// Strength 2 with equal frequencies: for every pair of columns, each of the L*L level pairs occurs equally often.
+static bool isBalancedPairwise(const Matrix& rows, std::size_t levels, bool coded_pm1)
+{
+	const std::size_t k = rows[0].size();
+	auto levelOf = [&](double v) -> int {
+		if (coded_pm1)
+			return v < 0.0 ? 0 : 1;
+		return static_cast<int>(std::lround(v + 1.0));  // -1, 0, +1 -> 0, 1, 2
+	};
+	for (std::size_t i = 0; i < k; ++i)
+		for (std::size_t j = i + 1; j < k; ++j)
+		{
+			std::map<std::pair<int, int>, int> count;
+			for (const auto& row : rows)
+				++count[{ levelOf(row[i]), levelOf(row[j]) }];
+			const std::size_t cells = levels * levels;
+			if (count.size() != cells)
+				return false;
+			const int expected = static_cast<int>(rows.size() / cells);
+			for (const auto& kv : count)
+				if (kv.second != expected)
+					return false;
+		}
+	return true;
+}
+
+static void testTaguchiArrays()
+{
+	// L8: 8 runs, 7 two-level columns, orthogonal; the interaction of two columns is a third column.
+	{
+		TaguchiArray l8(TaguchiArray::Table::L8);
+		CHECK(l8.name() == "taguchi-l8");
+		CHECK(l8.runs() == 8 && l8.columns() == 7 && l8.levels() == 2);
+		const auto d = l8.generate(specFor(7));
+		CHECK(d.runs() == 8);
+		CHECK(isBalancedPairwise(d.coded, 2, true));
+		CHECK(l8.interactionColumn(0, 1) == 2);
+		CHECK(l8.interactionColumn(3, 5) == 1);  // (3+1) XOR (5+1) = 2, column 2 is index 1
+		bool productRule = true;
+		for (std::size_t i = 0; i < 7; ++i)
+			for (std::size_t j = 0; j < 7; ++j)
+			{
+				if (i == j)
+					continue;
+				const std::size_t c = l8.interactionColumn(i, j);
+				if (c == i || c == j)
+					productRule = false;
+				// Also: column c equals the product of columns i and j in every run.
+				for (const auto& row : d.coded)
+					if (row[c] != row[i] * row[j])
+						productRule = false;
+			}
+		CHECK(productRule);
+		CHECK(throwsAny([&] { l8.interactionColumn(2, 2); }, "distinct"));  // std::out_of_range
+	}
+
+	// L9: 9 runs, 4 three-level columns, every pair of levels once per pair of columns.
+	{
+		TaguchiArray l9(TaguchiArray::Table::L9);
+		CHECK(l9.levels() == 3 && l9.columns() == 4 && l9.runs() == 9);
+		const auto d = l9.generate(specFor(4));
+		CHECK(d.runs() == 9);
+		CHECK(isBalancedPairwise(d.coded, 3, false));
+		for (const auto& row : d.coded)
+			for (double v : row)
+				CHECK(v == -1.0 || v == 0.0 || v == 1.0);
+		CHECK(throwsAny([] { TaguchiArray(TaguchiArray::Table::L9).interactionColumn(0, 1); }, "only L8"));  // std::logic_error
+	}
+
+	// L12: 12 runs, 11 two-level columns, orthogonal and balanced, the last run all at -1.
+	{
+		TaguchiArray l12(TaguchiArray::Table::L12);
+		CHECK(l12.runs() == 12 && l12.columns() == 11);
+		const auto d = l12.generate(specFor(11));
+		CHECK(d.runs() == 12);
+		CHECK(isBalancedPairwise(d.coded, 2, true));
+		const auto G = gram(d.coded);
+		for (std::size_t i = 0; i < 11; ++i)
+			for (std::size_t j = 0; j < 11; ++j)
+				if (i != j)
+					CHECK(G[i][j] == 0.0);
+	}
+
+	// Fewer factors than columns is fine; too many, or corners not allowed for two-level arrays, are rejected.
+	{
+		TaguchiArray l8(TaguchiArray::Table::L8);
+		CHECK(l8.generate(specFor(3)).runs() == 8);
+		CHECK(throwsInvalid([] { TaguchiArray(TaguchiArray::Table::L8).generate(specFor(8)); }, "columns"));
+		DesignSpec noCorners = specFor(3);
+		noCorners.extremeCornersAllowed = false;
+		CHECK(throwsInvalid([&] { l8.generate(noCorners); }, "bound"));
+		TaguchiArray l9(TaguchiArray::Table::L9);
+		CHECK(l9.generate(noCorners).runs() == 9);  // three-level arrays have a centre level
+		DesignSpec budget = specFor(4);
+		budget.maxRuns = 8;
+		CHECK(throwsInvalid([&] { l9.generate(budget); }, "budget"));
+	}
+
+	CHECK(byName("taguchi-l9")->name() == "taguchi-l9");
+	CHECK(byName("taguchi-l12")->name() == "taguchi-l12");
+}
+
+// ---------------------------------------------------------------- Blocking (113)
+
+static void testBlockedFactorial()
+{
+	// 2^3 in two blocks of four, block word ABC: the block is orthogonal to A, B, C, AB, AC and BC, not to ABC.
+	{
+		BlockedFactorial bf(3, { "ABC" });
+		CHECK(bf.blocks() == 2);
+		const auto d = bf.generate(specFor(3));
+		CHECK(d.runs() == 8 && d.group.size() == 8);
+		std::map<std::size_t, int> size;
+		for (std::size_t g : d.group)
+			++size[g];
+		CHECK(size.size() == 2 && size[0] == 4 && size[1] == 4);
+
+		auto sign = [](std::size_t g) { return g == 0 ? 1.0 : -1.0; };
+		auto contrast = [&](auto term) {
+			double s = 0.0;
+			for (std::size_t r = 0; r < d.runs(); ++r)
+				s += sign(d.group[r]) * term(d.coded[r]);
+			return s;
+		};
+		CHECK(contrast([](const std::vector<double>& x) { return x[0]; }) == 0.0);
+		CHECK(contrast([](const std::vector<double>& x) { return x[0] * x[1]; }) == 0.0);
+		CHECK(contrast([](const std::vector<double>& x) { return x[1] * x[2]; }) == 0.0);
+		CHECK(contrast([](const std::vector<double>& x) { return x[0] * x[1] * x[2]; }) != 0.0);  // confounded
+	}
+
+	// Two block words over six factors: ABCD and CDEF, product ABEF has four letters, so 4 blocks of 16 runs.
+	{
+		BlockedFactorial bf(6, { "ABCD", "CDEF" });
+		const auto d = bf.generate(specFor(6));
+		CHECK(bf.blocks() == 4 && d.runs() == 64);
+		std::map<std::size_t, int> size;
+		for (std::size_t g : d.group)
+			++size[g];
+		CHECK(size.size() == 4);
+		for (const auto& kv : size)
+			CHECK(kv.second == 16);
+	}
+
+	// Centre runs are dealt to the blocks in turn.
+	{
+		DesignSpec spec = specFor(3);
+		spec.centrePoints = 3;
+		const auto d = BlockedFactorial(3, { "ABC" }).generate(spec);
+		CHECK(d.runs() == 11);
+		CHECK(d.group[8] == 0 && d.group[9] == 1 && d.group[10] == 0);
+	}
+
+	// Rejections: a main effect or two-factor interaction confounded with blocks, dependent words, bad words.
+	CHECK(throwsInvalid([] { BlockedFactorial(3, { "AB" }).generate(specFor(3)); }, "confounds"));
+	CHECK(throwsInvalid([] { BlockedFactorial(4, { "ABC", "ABC" }).generate(specFor(4)); }, "dependent"));
+	CHECK(throwsInvalid([] { BlockedFactorial(5, { "ABCD", "BCDE" }).generate(specFor(5)); }, "confounds"));
+	CHECK(throwsInvalid([] { BlockedFactorial(3, { "ABZ" }); }, "not a factor"));
+	CHECK(throwsInvalid([] { BlockedFactorial(3, { "AAB" }); }, "repeats"));
+	CHECK(throwsInvalid([] { BlockedFactorial(3, { "" }); }, "empty"));
+	CHECK(throwsInvalid([] { BlockedFactorial(3, { "ABC" }).generate(specFor(2)); }, "factors"));
+
+	// No block words: a single block, same runs as the full factorial.
+	const auto single = BlockedFactorial(2, {}).generate(specFor(2));
+	CHECK(single.runs() == 4);
+	for (std::size_t g : single.group)
+		CHECK(g == 0);
+}
+
+// ---------------------------------------------------------------- Split-plot (113)
+
+static void testSplitPlot()
+{
+	// 2 hard-to-change and 2 easy-to-change factors: 4 whole plots, each with the full 2^2 subplot factorial.
+	SplitPlotFactorial sp(2, 2, 11);
+	CHECK(sp.wholePlots() == 4);
+	const auto d = sp.generate(specFor(4));
+	CHECK(d.runs() == 16 && d.group.size() == 16);
+
+	std::map<std::size_t, std::vector<std::size_t>> plots;
+	for (std::size_t r = 0; r < d.runs(); ++r)
+		plots[d.group[r]].push_back(r);
+	CHECK(plots.size() == 4);
+
+	bool hardConstant = true;
+	bool allSubplots = true;
+	std::vector<std::pair<double, double>> hardLevels;
+	for (const auto& kv : plots)
+	{
+		const auto& rows = kv.second;
+		CHECK(rows.size() == 4);
+		const auto& first = d.coded[rows[0]];
+		hardLevels.push_back({ first[0], first[1] });
+		std::map<std::pair<double, double>, int> easy;
+		for (std::size_t r : rows)
+		{
+			if (d.coded[r][0] != first[0] || d.coded[r][1] != first[1])
+				hardConstant = false;
+			++easy[{ d.coded[r][2], d.coded[r][3] }];
+		}
+		if (easy.size() != 4)
+			allSubplots = false;
+	}
+	CHECK(hardConstant);
+	CHECK(allSubplots);
+	// Each hard combination appears in exactly one whole plot.
+	std::sort(hardLevels.begin(), hardLevels.end());
+	CHECK(std::unique(hardLevels.begin(), hardLevels.end()) == hardLevels.end());
+
+	// Runs of one whole plot are contiguous, so the group index is nondecreasing in run order.
+	bool contiguous = true;
+	for (std::size_t r = 1; r < d.runs(); ++r)
+		if (d.group[r] < d.group[r - 1])
+			contiguous = false;
+	CHECK(contiguous);
+
+	// Same seed, same order; a different seed gives a different run order for this design.
+	CHECK(SplitPlotFactorial(2, 2, 11).generate(specFor(4)).coded == d.coded);
+	CHECK(SplitPlotFactorial(2, 2, 12).generate(specFor(4)).coded != d.coded);
+
+	// Rejections.
+	DesignSpec withCentre = specFor(4);
+	withCentre.centrePoints = 1;
+	CHECK(throwsInvalid([&] { sp.generate(withCentre); }, "centre points"));
+	DesignSpec noCorners = specFor(4);
+	noCorners.extremeCornersAllowed = false;
+	CHECK(throwsInvalid([&] { sp.generate(noCorners); }, "bound"));
+	CHECK(throwsInvalid([&] { sp.generate(specFor(3)); }, "factors"));
+	CHECK(throwsInvalid([] { SplitPlotFactorial(0, 2); }, "at least one"));
+	CHECK(throwsInvalid([] { SplitPlotFactorial(2, 0); }, "at least one"));
+}
+
 int main()
 {
+	testFAndTTails();
+	testEffectsAndAnova();
+	testPhiPCriterion();
+	testTaguchiArrays();
+	testBlockedFactorial();
+	testSplitPlot();
+
 	testPlackettBurman();
 	testDefinitiveScreening();
 	testMaximinLatinHypercube();

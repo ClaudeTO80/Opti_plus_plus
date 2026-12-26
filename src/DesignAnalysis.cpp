@@ -1,6 +1,8 @@
 #include "DesignAnalysis.h"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -14,6 +16,108 @@ namespace AnalysisGenerator
 
 		bool hasInteractions(ModelTerms terms) { return terms != ModelTerms::Linear; }
 		bool hasQuadratic(ModelTerms terms) { return terms == ModelTerms::Quadratic; }
+
+		// Continued fraction of the incomplete beta function, evaluated with the modified Lentz method.
+		// Converges fast for x < (a+1)/(a+b+2), which is the only range where it is used.
+		double betaContinuedFraction(double x, double a, double b)
+		{
+			constexpr int maxIterations = 1000;
+			constexpr double eps = 1e-15;
+			constexpr double tiny = 1e-300;
+
+			const double qab = a + b;
+			const double qap = a + 1.0;
+			const double qam = a - 1.0;
+			double c = 1.0;
+			double d = 1.0 - qab * x / qap;
+			if (std::fabs(d) < tiny)
+				d = tiny;
+			d = 1.0 / d;
+			double h = d;
+
+			for (int m = 1; m <= maxIterations; ++m)
+			{
+				const double m2 = 2.0 * m;
+				double aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+				d = 1.0 + aa * d;
+				if (std::fabs(d) < tiny)
+					d = tiny;
+				c = 1.0 + aa / c;
+				if (std::fabs(c) < tiny)
+					c = tiny;
+				d = 1.0 / d;
+				h *= d * c;
+
+				aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+				d = 1.0 + aa * d;
+				if (std::fabs(d) < tiny)
+					d = tiny;
+				c = 1.0 + aa / c;
+				if (std::fabs(c) < tiny)
+					c = tiny;
+				d = 1.0 / d;
+				const double del = d * c;
+				h *= del;
+				if (std::fabs(del - 1.0) < eps)
+					break;
+			}
+			return h;
+		}
+
+		// Regularised incomplete beta I_x(a, b) for a, b > 0 and 0 <= x <= 1.
+		double regularizedIncompleteBeta(double x, double a, double b)
+		{
+			if (x <= 0.0)
+				return 0.0;
+			if (x >= 1.0)
+				return 1.0;
+			const double lnFront = a * std::log(x) + b * std::log1p(-x) -
+			                       (std::lgamma(a) + std::lgamma(b) - std::lgamma(a + b));
+			// Use the symmetry I_x(a, b) = 1 - I_{1-x}(b, a) where the continued fraction converges slowly.
+			if (x < (a + 1.0) / (a + b + 2.0))
+				return std::exp(lnFront) * betaContinuedFraction(x, a, b) / a;
+			return 1.0 - std::exp(lnFront) * betaContinuedFraction(1.0 - x, b, a) / b;
+		}
+
+		// Name of factor j in labels: A, B, ..., and X<j> past the 26th letter.
+		std::string factorName(std::size_t j)
+		{
+			if (j < 26)
+				return std::string(1, static_cast<char>('A' + j));
+			return "X" + std::to_string(j);
+		}
+
+		// Ratio num / den that does not produce NaN: a zero denominator gives infinity, or zero for a zero numerator.
+		double safeRatio(double num, double den)
+		{
+			if (den > 0.0)
+				return num / den;
+			return num > 0.0 ? std::numeric_limits<double>::infinity() : 0.0;
+		}
+	}
+
+	double fSurvival(double f, double d1, double d2)
+	{
+		if (!(d1 > 0.0) || !(d2 > 0.0))
+			throw std::invalid_argument("fSurvival: degrees of freedom must be positive");
+		if (std::isnan(f))
+			return std::numeric_limits<double>::quiet_NaN();
+		if (f <= 0.0)
+			return 1.0;
+		if (std::isinf(f))
+			return 0.0;
+		return regularizedIncompleteBeta(d2 / (d2 + d1 * f), d2 / 2.0, d1 / 2.0);
+	}
+
+	double tTwoSidedP(double t, double df)
+	{
+		if (!(df > 0.0))
+			throw std::invalid_argument("tTwoSidedP: degrees of freedom must be positive");
+		if (std::isnan(t))
+			return std::numeric_limits<double>::quiet_NaN();
+		if (std::isinf(t))
+			return 0.0;
+		return regularizedIncompleteBeta(df / (df + t * t), df / 2.0, 0.5);
 	}
 
 	std::size_t modelSize(std::size_t k, ModelTerms terms)
@@ -212,6 +316,111 @@ namespace AnalysisGenerator
 		out.computable = out.dfPure > 0 && out.dfLof > 0 && out.ssPure > 0.0;
 		if (out.computable)
 			out.fStatistic = (out.ssLof / static_cast<double>(out.dfLof)) / (out.ssPure / static_cast<double>(out.dfPure));
+		if (out.computable)
+			out.pValue = fSurvival(out.fStatistic, static_cast<double>(out.dfLof), static_cast<double>(out.dfPure));
 		return out;
+	}
+
+	std::vector<TermEstimate> termEstimates(const std::vector<std::vector<double>>& coded,
+	                                        const OlsFit& fit,
+	                                        ModelTerms terms)
+	{
+		if (coded.empty() || coded[0].empty())
+			throw std::invalid_argument("termEstimates: the design needs at least one run and one factor");
+		const std::size_t k = coded[0].size();
+
+		// Same column order as modelRow(): intercept, main effects, interactions (i < j), quadratic terms.
+		std::vector<TermEstimate> out;
+		out.push_back({ "1", TermEstimate::Kind::Coefficient, 0.0, 0.0, 0.0, 1.0 });
+		for (std::size_t j = 0; j < k; ++j)
+			out.push_back({ factorName(j), TermEstimate::Kind::Effect, 0.0, 0.0, 0.0, 1.0 });
+		if (hasInteractions(terms))
+			for (std::size_t i = 0; i < k; ++i)
+				for (std::size_t j = i + 1; j < k; ++j)
+					out.push_back({ factorName(i) + factorName(j), TermEstimate::Kind::Effect, 0.0, 0.0, 0.0, 1.0 });
+		if (hasQuadratic(terms))
+			for (std::size_t j = 0; j < k; ++j)
+				out.push_back({ factorName(j) + "^2", TermEstimate::Kind::Coefficient, 0.0, 0.0, 0.0, 1.0 });
+
+		if (out.size() != fit.coefficients.size() || fit.standardErrors.size() != fit.coefficients.size())
+			throw std::invalid_argument("termEstimates: the fit does not match the model terms (" +
+			                            std::to_string(out.size()) + " terms, " +
+			                            std::to_string(fit.coefficients.size()) + " coefficients)");
+
+		const double df = static_cast<double>(fit.dfResidual);
+		for (std::size_t t = 0; t < out.size(); ++t)
+		{
+			TermEstimate& term = out[t];
+			const double scale = term.kind == TermEstimate::Kind::Effect ? 2.0 : 1.0;
+			term.estimate = scale * fit.coefficients[t];
+			term.standardError = scale * fit.standardErrors[t];
+			if (term.standardError > 0.0)
+				term.tStatistic = term.estimate / term.standardError;
+			else
+				term.tStatistic = term.estimate == 0.0 ? 0.0 : std::copysign(std::numeric_limits<double>::infinity(), term.estimate);
+			term.pValue = tTwoSidedP(term.tStatistic, df);
+		}
+		return out;
+	}
+
+	std::vector<AnovaRow> anova(const std::vector<std::vector<double>>& coded,
+	                            const std::vector<double>& y,
+	                            ModelTerms terms)
+	{
+		if (coded.empty() || coded[0].empty())
+			throw std::invalid_argument("anova: the design needs at least one run and one factor");
+
+		const OlsFit fit = fitOls(modelMatrix(coded, terms), y);
+		const LackOfFit lof = lackOfFit(coded, y, terms);
+		const std::size_t n = y.size();
+		const std::size_t p = fit.coefficients.size();
+
+		std::vector<AnovaRow> rows;
+
+		// Model: the sum of squares explained beyond the mean, tested against the residual.
+		AnovaRow model;
+		model.source = "Model";
+		model.ss = std::max(0.0, fit.sst - fit.sse);
+		model.df = p - 1;
+		model.ms = model.ss / static_cast<double>(model.df);
+		model.fStatistic = safeRatio(model.ms, fit.sigma2);
+		model.pValue = fSurvival(model.fStatistic, static_cast<double>(model.df), static_cast<double>(fit.dfResidual));
+		model.hasTest = true;
+		rows.push_back(model);
+
+		AnovaRow residual;
+		residual.source = "Residual";
+		residual.ss = fit.sse;
+		residual.df = fit.dfResidual;
+		residual.ms = fit.sigma2;
+		rows.push_back(residual);
+
+		if (lof.computable)
+		{
+			AnovaRow lackRow;
+			lackRow.source = "Lack of fit";
+			lackRow.ss = lof.ssLof;
+			lackRow.df = lof.dfLof;
+			lackRow.ms = lof.ssLof / static_cast<double>(lof.dfLof);
+			lackRow.fStatistic = lof.fStatistic;
+			lackRow.pValue = lof.pValue;
+			lackRow.hasTest = true;
+			rows.push_back(lackRow);
+
+			AnovaRow pure;
+			pure.source = "Pure error";
+			pure.ss = lof.ssPure;
+			pure.df = lof.dfPure;
+			pure.ms = lof.ssPure / static_cast<double>(lof.dfPure);
+			rows.push_back(pure);
+		}
+
+		AnovaRow total;
+		total.source = "Total";
+		total.ss = fit.sst;
+		total.df = n - 1;
+		total.ms = fit.sst / static_cast<double>(n - 1);
+		rows.push_back(total);
+		return rows;
 	}
 }

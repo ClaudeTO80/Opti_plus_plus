@@ -504,13 +504,43 @@ namespace AnalysisGenerator
 		return d;
 	}
 
-	MaximinLatinHypercube::MaximinLatinHypercube(std::size_t runs, std::uint32_t seed, std::size_t restarts)
-		: runs_(runs), seed_(seed), restarts_(restarts)
+	MaximinLatinHypercube::MaximinLatinHypercube(std::size_t runs, std::uint32_t seed, std::size_t restarts,
+	                                             Criterion criterion, double phiExponent)
+		: runs_(runs), seed_(seed), restarts_(restarts), criterion_(criterion), phiExponent_(phiExponent)
 	{
 		if (runs_ < 2)
 			throw std::invalid_argument("MaximinLatinHypercube: needs at least 2 runs");
 		if (restarts_ == 0)
 			throw std::invalid_argument("MaximinLatinHypercube: restarts must be at least 1");
+		if (!(phiExponent_ > 0.0) || !std::isfinite(phiExponent_))
+			throw std::invalid_argument("MaximinLatinHypercube: phi_p exponent must be positive and finite");
+	}
+
+	double MaximinLatinHypercube::phiP(const std::vector<std::vector<double>>& rows, double p)
+	{
+		if (rows.size() < 2)
+			return 0.0;
+		std::vector<double> dist;
+		dist.reserve(rows.size() * (rows.size() - 1) / 2);
+		for (std::size_t a = 0; a < rows.size(); ++a)
+			for (std::size_t b = a + 1; b < rows.size(); ++b)
+			{
+				double d2 = 0.0;
+				for (std::size_t j = 0; j < rows[a].size(); ++j)
+				{
+					const double diff = rows[a][j] - rows[b][j];
+					d2 += diff * diff;
+				}
+				dist.push_back(std::sqrt(d2));
+			}
+		const double dmin = *std::min_element(dist.begin(), dist.end());
+		if (dmin == 0.0)
+			return std::numeric_limits<double>::infinity();
+		// (sum d^-p)^(1/p) = dmin^-1 * (sum (dmin/d)^p)^(1/p): every term is at most 1, so nothing overflows.
+		double s = 0.0;
+		for (double d : dist)
+			s += std::pow(dmin / d, p);
+		return std::pow(s, 1.0 / p) / dmin;
 	}
 
 	double MaximinLatinHypercube::minimumDistance(const std::vector<std::vector<double>>& rows)
@@ -553,8 +583,15 @@ namespace AnalysisGenerator
 		std::uniform_int_distribution<std::size_t> pickRow(0, n - 1);
 		std::uniform_int_distribution<std::size_t> pickColumn(0, k - 1);
 
+		// Score to maximise: the minimum distance, or minus phi_p, so that a larger score is always better.
+		auto score = [this](const std::vector<std::vector<double>>& X) -> double {
+			if (criterion_ == Criterion::MaxMin)
+				return minimumDistance(X);
+			return -phiP(X, phiExponent_);
+		};
+
 		std::vector<std::vector<double>> best;
-		double bestDistance = -1.0;
+		double bestDistance = -std::numeric_limits<double>::infinity();
 
 		for (std::size_t r = 0; r < restarts_; ++r)
 		{
@@ -569,7 +606,7 @@ namespace AnalysisGenerator
 					X[i][j] = -1.0 + 2.0 * (static_cast<double>(perm[i]) + jitter(rng)) / static_cast<double>(n);
 			}
 
-			double current = minimumDistance(X);
+			double current = score(X);
 			for (std::size_t s = 0; s < swapsPerStart; ++s)
 			{
 				const std::size_t j = pickColumn(rng);
@@ -578,7 +615,7 @@ namespace AnalysisGenerator
 				if (a == b)
 					continue;
 				std::swap(X[a][j], X[b][j]);  // Swapping two entries of a column keeps it a permutation of the strata.
-				const double candidate = minimumDistance(X);
+				const double candidate = score(X);
 				if (candidate >= current)
 					current = candidate;
 				else
@@ -634,6 +671,261 @@ namespace AnalysisGenerator
 			d.coded.push_back(std::move(row));
 		}
 		appendCentre(d.coded, k, spec.centrePoints);
+		return d;
+	}
+
+	TaguchiArray::TaguchiArray(Table table) : table_(table) {}
+
+	std::string TaguchiArray::name() const
+	{
+		if (table_ == Table::L8)
+			return "taguchi-l8";
+		if (table_ == Table::L9)
+			return "taguchi-l9";
+		return "taguchi-l12";
+	}
+
+	std::size_t TaguchiArray::runs() const
+	{
+		if (table_ == Table::L8)
+			return 8;
+		if (table_ == Table::L9)
+			return 9;
+		return 12;
+	}
+
+	std::size_t TaguchiArray::columns() const
+	{
+		if (table_ == Table::L8)
+			return 7;
+		if (table_ == Table::L9)
+			return 4;
+		return 11;
+	}
+
+	std::size_t TaguchiArray::levels() const
+	{
+		return table_ == Table::L9 ? 3 : 2;
+	}
+
+	std::size_t TaguchiArray::interactionColumn(std::size_t i, std::size_t j) const
+	{
+		if (table_ != Table::L8)
+			throw std::logic_error("TaguchiArray::interactionColumn: only L8 has an interaction table");
+		if (i >= columns() || j >= columns() || i == j)
+			throw std::out_of_range("TaguchiArray::interactionColumn: columns must be distinct and below " +
+			                        std::to_string(columns()));
+		// Product of the +-1 columns c1 and c2 is the column whose 1-based index is c1 XOR c2 (Walsh functions).
+		return ((i + 1) ^ (j + 1)) - 1;
+	}
+
+	std::string TaguchiArray::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		const std::size_t k = spec.numFactors();
+		if (k < 1)
+			return "needs at least 1 factor";
+		if (k > columns())
+			return name() + " has " + std::to_string(columns()) + " columns, problem has " + std::to_string(k) + " factors";
+		// Two-level arrays set every factor to +-1, that is to a bound, in every run.
+		if (levels() == 2 && !spec.extremeCornersAllowed)
+			return "every run sets all factors to a bound, which is not allowed";
+		return budgetMessage(runs() + spec.centrePoints, spec);
+	}
+
+	DesignMatrix TaguchiArray::build(const DesignSpec& spec) const
+	{
+		const std::size_t k = spec.numFactors();
+		DesignMatrix d;
+		d.coded.reserve(runs() + spec.centrePoints);
+
+		if (table_ == Table::L8)
+		{
+			// Run r (0..7) and column c (1..7): sign (-1)^popcount(c & r). Orthogonal, and products give XOR columns.
+			d.resolution = 3;
+			for (std::size_t r = 0; r < 8; ++r)
+			{
+				std::vector<double> row(k);
+				for (std::size_t j = 0; j < k; ++j)
+					row[j] = (std::popcount((j + 1) & r) & 1) ? -1.0 : 1.0;
+				d.coded.push_back(std::move(row));
+			}
+		}
+		else if (table_ == Table::L9)
+		{
+			// Runs are the pairs (a, b) of Z_3^2; columns are the four projective points (1,0), (0,1), (1,1), (1,2).
+			constexpr std::size_t coef[4][2] = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, 2 } };
+			for (std::size_t r = 0; r < 9; ++r)
+			{
+				const std::size_t a = r / 3;
+				const std::size_t b = r % 3;
+				std::vector<double> row(k);
+				for (std::size_t j = 0; j < k; ++j)
+					row[j] = static_cast<double>((coef[j][0] * a + coef[j][1] * b) % 3) - 1.0;  // 0,1,2 -> -1,0,+1
+				d.coded.push_back(std::move(row));
+			}
+		}
+		else
+		{
+			// Plackett-Burman N = 12 rows, as in PlackettBurman::build, plus the all-minus last run.
+			d.resolution = 3;
+			const char* generator = nullptr;
+			for (const auto& row : plackettBurmanTable)
+				if (row.runs == 12)
+					generator = row.generator;
+			const std::size_t cols = 11;
+			for (std::size_t r = 0; r < cols; ++r)
+			{
+				std::vector<double> row(k);
+				for (std::size_t j = 0; j < k; ++j)
+					row[j] = generator[(j + r) % cols] == '+' ? 1.0 : -1.0;
+				d.coded.push_back(std::move(row));
+			}
+			d.coded.push_back(std::vector<double>(k, -1.0));
+		}
+
+		appendCentre(d.coded, k, spec.centrePoints);
+		return d;
+	}
+
+	BlockedFactorial::BlockedFactorial(std::size_t factors, std::vector<std::string> blockWords)
+		: factors_(factors), words_(blockWords)
+	{
+		if (factors_ < 1 || factors_ > maxFactors)
+			throw std::invalid_argument("BlockedFactorial: needs between 1 and " + std::to_string(maxFactors) + " factors");
+		for (const auto& w : blockWords)
+		{
+			if (w.empty())
+				throw std::invalid_argument("BlockedFactorial: empty block word");
+			std::uint64_t mask = 0;
+			for (char ch : w)
+			{
+				const int j = ch - 'A';
+				if (j < 0 || static_cast<std::size_t>(j) >= factors_)
+					throw std::invalid_argument("BlockedFactorial: block word '" + w + "' uses '" + std::string(1, ch) +
+					                            "', which is not a factor");
+				const std::uint64_t bit = std::uint64_t(1) << j;
+				if (mask & bit)
+					throw std::invalid_argument("BlockedFactorial: block word '" + w + "' repeats a letter");
+				mask |= bit;
+			}
+			masks_.push_back(mask);
+		}
+	}
+
+	std::string BlockedFactorial::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		if (spec.numFactors() != factors_)
+			return "designed for " + std::to_string(factors_) + " factors, problem has " + std::to_string(spec.numFactors());
+		// Every two-level factorial run sets each factor to one of its bounds.
+		if (!spec.extremeCornersAllowed)
+			return "every run sets all factors to a bound, which is not allowed";
+		if (!masks_.empty())
+		{
+			// Shortest nonempty product of block words: 0 means the words are dependent.
+			const std::size_t shortest = minWordLength(masks_).first;
+			if (shortest == 0)
+				return "block words are dependent: a nonempty product of them is the identity";
+			if (shortest < 3)
+				return "a product of block words has " + std::to_string(shortest) +
+				       " letter(s), which confounds a main effect or a two-factor interaction with blocks";
+		}
+		return budgetMessage((std::size_t(1) << factors_) + spec.centrePoints, spec);
+	}
+
+	DesignMatrix BlockedFactorial::build(const DesignSpec& spec) const
+	{
+		const std::size_t k = factors_;
+		const std::size_t b = masks_.size();
+
+		DesignMatrix d;
+		d.coded = factorialRows(k);
+		d.group.reserve(d.coded.size() + spec.centrePoints);
+		for (const auto& row : d.coded)
+		{
+			// Block bit i is set when the product of the coded values of block word i is -1.
+			std::size_t block = 0;
+			for (std::size_t i = 0; i < b; ++i)
+			{
+				std::size_t negatives = 0;
+				for (std::size_t j = 0; j < k; ++j)
+					if (((masks_[i] >> j) & 1u) && row[j] < 0.0)
+						++negatives;
+				if (negatives % 2 == 1)
+					block |= std::size_t(1) << i;
+			}
+			d.group.push_back(block);
+		}
+		// Centre runs, dealt to the blocks in turn.
+		for (std::size_t c = 0; c < spec.centrePoints; ++c)
+		{
+			d.coded.push_back(std::vector<double>(k, 0.0));
+			d.group.push_back(c % blocks());
+		}
+		return d;
+	}
+
+	SplitPlotFactorial::SplitPlotFactorial(std::size_t hardFactors, std::size_t easyFactors, std::uint32_t seed)
+		: hardFactors_(hardFactors), easyFactors_(easyFactors), seed_(seed)
+	{
+		if (hardFactors_ < 1 || easyFactors_ < 1)
+			throw std::invalid_argument("SplitPlotFactorial: needs at least one hard-to-change and one easy-to-change factor");
+		if (hardFactors_ + easyFactors_ > maxFactors)
+			throw std::invalid_argument("SplitPlotFactorial: needs at most " + std::to_string(maxFactors) + " factors in total");
+	}
+
+	std::string SplitPlotFactorial::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		const std::size_t k = hardFactors_ + easyFactors_;
+		if (spec.numFactors() != k)
+			return "designed for " + std::to_string(k) + " factors, problem has " + std::to_string(spec.numFactors());
+		// A centre run would belong to one whole plot only, which breaks the full subplot factorial in each.
+		if (spec.centrePoints > 0)
+			return "centre points are not supported by split-plot designs";
+		// The full factorial sets every factor to a bound in some run.
+		if (!spec.extremeCornersAllowed)
+			return "every run sets all factors to a bound, which is not allowed";
+		return budgetMessage(std::size_t(1) << k, spec);
+	}
+
+	DesignMatrix SplitPlotFactorial::build(const DesignSpec& /*spec*/) const
+	{
+		const std::size_t h = hardFactors_;
+		const std::size_t e = easyFactors_;
+		const auto hardRows = factorialRows(h);
+		const auto easyRows = factorialRows(e);
+
+		std::mt19937 rng(seed_);
+		std::vector<std::size_t> wholePlotOrder(hardRows.size());
+		std::iota(wholePlotOrder.begin(), wholePlotOrder.end(), std::size_t(0));
+		std::shuffle(wholePlotOrder.begin(), wholePlotOrder.end(), rng);
+
+		DesignMatrix d;
+		d.coded.reserve(hardRows.size() * easyRows.size());
+		d.group.reserve(hardRows.size() * easyRows.size());
+		std::vector<std::size_t> subplotOrder(easyRows.size());
+		for (std::size_t g = 0; g < wholePlotOrder.size(); ++g)
+		{
+			// Hard factors are set once for the whole plot; the easy factors are reset inside it, in random order.
+			std::iota(subplotOrder.begin(), subplotOrder.end(), std::size_t(0));
+			std::shuffle(subplotOrder.begin(), subplotOrder.end(), rng);
+			const auto& hard = hardRows[wholePlotOrder[g]];
+			for (std::size_t s : subplotOrder)
+			{
+				std::vector<double> row(h + e);
+				for (std::size_t j = 0; j < h; ++j)
+					row[j] = hard[j];
+				for (std::size_t j = 0; j < e; ++j)
+					row[h + j] = easyRows[s][j];
+				d.coded.push_back(std::move(row));
+				d.group.push_back(g);
+			}
+		}
 		return d;
 	}
 
@@ -721,6 +1013,12 @@ namespace AnalysisGenerator
 			return std::make_shared<PlackettBurman>();
 		if (name == "definitive-screening")
 			return std::make_shared<DefinitiveScreening>();
+		if (name == "taguchi-l8")
+			return std::make_shared<TaguchiArray>(TaguchiArray::Table::L8);
+		if (name == "taguchi-l9")
+			return std::make_shared<TaguchiArray>(TaguchiArray::Table::L9);
+		if (name == "taguchi-l12")
+			return std::make_shared<TaguchiArray>(TaguchiArray::Table::L12);
 		if (name == "d-optimal")
 			return std::make_shared<OptimalDesign>(OptimalityCriterion::D);
 		if (name == "i-optimal")
