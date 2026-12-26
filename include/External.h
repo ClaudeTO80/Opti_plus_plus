@@ -8,8 +8,8 @@
  *          3. runs the program with TK4CPP::Process in that directory, with a timeout and no shell;
  *          4. reads the output file (format chosen by OutputFormat) and takes the requested objectives and constraints.
  *          Every failure (cannot write, launch error, non-zero exit, timeout, missing or non-finite value) marks
- *          the sample as failed; nothing is thrown to the caller. A failed directory is kept for diagnosis when
- *          keepFailedDirectories is set.
+ *          the sample as failed; nothing is thrown to the caller. Which sample directories survive the call is
+ *          set by Retention, optionally overridden per FailureKind (see ExternalSimulatorSpec::keepForFailure).
  *
  *          Thread safety: each call uses its own directory, so the returned function may be evaluated
  *          concurrently (thread pool) and in worker processes (ProcessPoolExecutor). The hook onFailure, if set,
@@ -42,6 +42,26 @@ namespace AnalysisGenerator
 		Max   ///< Largest value over the cases.
 	};
 
+	/// Why a sample failed. Used to choose which failed directories are kept.
+	enum class FailureKind
+	{
+		CreateDirectory, ///< The sample directory or a case directory could not be created.
+		WriteInput,      ///< The input file could not be written.
+		StartProgram,    ///< The program could not be started.
+		ExitStatus,      ///< The program exited with a status other than 0.
+		Timeout,         ///< The program exceeded its timeout.
+		MissingOutput,   ///< The output file does not exist or cannot be read.
+		ParseOutput      ///< The output file does not hold the requested values (see the parsers).
+	};
+
+	/// Which sample directories are kept after the evaluation.
+	enum class Retention
+	{
+		Never,     ///< Every directory is removed, failed samples included (unless keepForFailure says otherwise).
+		OnFailure, ///< Failed samples keep their directory for diagnosis; successful samples remove it. Default.
+		Always     ///< Every directory is kept, successful samples included.
+	};
+
 	/// Description of the external program that evaluates one sample.
 	struct ExternalSimulatorSpec
 	{
@@ -60,9 +80,34 @@ namespace AnalysisGenerator
 		std::vector<std::string> objectiveKeys;  ///< Keys read from the output as objectives, in order.
 		std::vector<std::string> constraintKeys; ///< Keys read from the output as constraints (<= 0 is satisfied), in order.
 		std::chrono::milliseconds timeout{60000};///< Maximum run time of the program; afterwards the program tree is killed.
-		bool keepFailedDirectories = true;       ///< Keep the directory of a failed sample (inputs, output, stdout.log, stderr.log).
+		Retention retention = Retention::OnFailure; ///< Which sample directories are kept (inputs, output, logs).
+		/// Per failure kind, overrides retention for a failed sample: true keeps its directory, false removes it.
+		/// Kinds not listed follow retention. Has no effect on successful samples.
+		std::map<FailureKind, bool> keepForFailure;
 		std::function<void(const std::string&)> onFailure; ///< Optional diagnostic hook: sample directory and reason.
 	};
+
+	/// Session parameter under which a persisted session stores the fingerprint of its simulator.
+	inline constexpr const char* kSimulatorFingerprintKey = "external.fingerprint";
+
+	/**
+	 * @brief Fingerprint of the parts of @p spec that determine the results.
+	 * @details Covers the program, its arguments, the input templates, the input and output names, the output
+	 *          format, the keys and the aggregation. Does not cover timeout, retention or onFailure, which do not
+	 *          change the values of successful samples. The fingerprint is an FNV-1a hash: it detects a changed
+	 *          simulator by accident, it is not a security measure.
+	 * @return A string "fnv1a64:" followed by 16 hexadecimal digits.
+	 */
+	std::string simulatorFingerprint(const ExternalSimulatorSpec& spec);
+
+	/**
+	 * @brief Checks that a stored session was created with the simulator described by @p spec.
+	 * @details Resuming a session with a different program would mix results from two simulators without any error,
+	 *          so this must be called before the session is evaluated again.
+	 * @param sessionParameters Parameters of the session (SqliteStore::parameters).
+	 * @throws std::runtime_error if the session has no fingerprint, or its fingerprint differs from @p spec.
+	 */
+	void requireSimulator(const std::map<std::string, std::string>& sessionParameters, const ExternalSimulatorSpec& spec);
 
 	/**
 	 * @brief Parses "key = value" lines (blank lines and lines starting with '#' are ignored).

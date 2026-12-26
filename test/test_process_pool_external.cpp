@@ -51,7 +51,7 @@ namespace
 		s.objectiveKeys = {"f1", "f2"};
 		s.constraintKeys = {"g1"};
 		s.timeout = programTimeout;
-		s.keepFailedDirectories = false; // failed samples must not leave directories behind
+		s.retention = Retention::Never; // failed samples must not leave directories behind
 		return s;
 	}
 

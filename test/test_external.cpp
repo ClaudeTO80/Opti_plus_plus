@@ -65,7 +65,7 @@ static void testCases()
     ExternalSimulatorSpec bad = analyticSpec();
     bad.arguments = {"-c", "if grep -q fail=1 input.txt; then exit 3; fi; sleep 30; " + std::string(kAwk)};
     bad.caseTemplates = {"fail=1\nx0={{x0}}\nx1={{x1}}\n", "x0={{x0}}\nx1={{x1}}\n"};
-    bad.keepFailedDirectories = false;
+    bad.retention = Retention::Never;
     std::string reason;
     bad.onFailure = [&](const std::string& why) { reason = why; };
     const auto t0 = std::chrono::steady_clock::now();
@@ -270,11 +270,11 @@ static void testWriteFailures()
         }
     }
 
-    // 2. Same write error with keepFailedDirectories = false: the directory is removed before returning.
+    // 2. Same write error with retention = Never: the directory is removed before returning.
     {
         ExternalSimulatorSpec s = analyticSpec();
         s.inputName = "missing/input.txt";
-        s.keepFailedDirectories = false;
+        s.retention = Retention::Never;
         std::vector<std::string> reasons;
         bool threw = true;
         const auto e = evaluateWithTmpdir(fs::temp_directory_path(), s, reasons, threw);
@@ -314,6 +314,73 @@ static void testWriteFailures()
     }
 }
 
+/// Number of sample directories ("optipp-sample-*") left in @p tmp.
+static int sampleDirsIn(const fs::path& tmp)
+{
+    int n = 0;
+    for (const auto& e : fs::directory_iterator(tmp))
+        if (e.path().filename().string().rfind("optipp-sample-", 0) == 0) ++n;
+    return n;
+}
+
+/// Retention (122): each row runs one sample in a private TMPDIR and checks whether its directory survived.
+static void testRetention()
+{
+    struct Row {
+        const char* name;
+        ExternalSimulatorSpec spec;
+        Retention retention;
+        std::map<FailureKind, bool> keepForFailure;
+        bool expectFailed;
+        int expectKept;   ///< Sample directories left after the call.
+    };
+    auto exitFailure = [] { ExternalSimulatorSpec s = analyticSpec(); s.arguments = {"-c", "exit 3"}; return s; };
+    auto timeoutFailure = [] { ExternalSimulatorSpec s = analyticSpec(); s.arguments = {"-c", "sleep 30"};
+                               s.timeout = std::chrono::milliseconds(300); return s; };
+    auto writeFailure = [] { ExternalSimulatorSpec s = analyticSpec(); s.inputName = "missing/input.txt"; return s; };
+    auto parseFailure = [] { ExternalSimulatorSpec s = analyticSpec();
+                             s.arguments = {"-c", "printf 'f1=nan\\nf2=1\\ng1=0\\n' > output.txt"}; return s; };
+
+    const std::vector<Row> rows = {
+        // The three modes, for a successful and for a failed sample.
+        {"always/ok",        analyticSpec(), Retention::Always,    {}, false, 1},
+        {"always/fail",      exitFailure(),  Retention::Always,    {}, true,  1},
+        {"onfailure/ok",     analyticSpec(), Retention::OnFailure, {}, false, 0},
+        {"onfailure/fail",   exitFailure(),  Retention::OnFailure, {}, true,  1},
+        {"never/ok",         analyticSpec(), Retention::Never,     {}, false, 0},
+        {"never/fail",       exitFailure(),  Retention::Never,     {}, true,  0},
+        // Per failure kind: the override wins over the mode, for failed samples only.
+        {"never+timeout/timeout", timeoutFailure(), Retention::Never, {{FailureKind::Timeout, true}}, true, 1},
+        {"never+timeout/exit",    exitFailure(),    Retention::Never, {{FailureKind::Timeout, true}}, true, 0},
+        {"never+write/write",     writeFailure(),   Retention::Never, {{FailureKind::WriteInput, true}}, true, 1},
+        {"never+write/parse",     parseFailure(),   Retention::Never, {{FailureKind::WriteInput, true}}, true, 0},
+        {"onfailure-exit-off/exit", exitFailure(), Retention::OnFailure, {{FailureKind::ExitStatus, false}}, true, 0},
+        {"onfailure-exit-off/timeout", timeoutFailure(), Retention::OnFailure, {{FailureKind::ExitStatus, false}}, true, 1},
+        {"always+exit-off/exit",  exitFailure(),  Retention::Always, {{FailureKind::ExitStatus, false}}, true, 0},
+        {"always+exit-off/ok",    analyticSpec(), Retention::Always, {{FailureKind::ExitStatus, false}}, false, 1},
+    };
+
+    const fs::path base = fs::temp_directory_path() / "optipp-test-retention";
+    fs::remove_all(base);
+    for (const auto& row : rows) {
+        const fs::path tmp = base / row.name;
+        fs::create_directories(tmp);
+        ExternalSimulatorSpec s = row.spec;
+        s.retention = row.retention;
+        s.keepForFailure = row.keepForFailure;
+        std::vector<std::string> reasons;
+        bool threw = true;
+        const Evaluation e = evaluateWithTmpdir(tmp, s, reasons, threw);
+        const int kept = sampleDirsIn(tmp);
+        if (threw || e.failed != row.expectFailed || kept != row.expectKept) {
+            ++failures;
+            std::fprintf(stderr, "FAIL retention row %s: threw=%d failed=%d (want %d) kept=%d (want %d)\n",
+                         row.name, threw, e.failed, row.expectFailed, kept, row.expectKept);
+        }
+    }
+    fs::remove_all(base);
+}
+
 int main()
 {
     testParsing();
@@ -324,6 +391,7 @@ int main()
     testConcurrentSamples();
     testFailureModes();
     testWriteFailures();
+    testRetention();
     testCases();
     std::printf("%s: %d failed checks\n", failures ? "FAILED" : "OK", failures);
     return failures ? 1 : 0;

@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <mutex>
 #include <stop_token>
+#include <stdexcept>
 #include <thread>
 #include <fstream>
 #include <limits>
@@ -197,6 +199,7 @@ namespace
 	{
 		bool ok = false;
 		bool cancelled = false;   ///< Stopped because another case failed.
+		FailureKind kind = FailureKind::ExitStatus; ///< Meaningful only when the case failed (not cancelled).
 		std::vector<double> values;
 		std::string error;
 	};
@@ -215,7 +218,11 @@ namespace
 			std::ofstream in(caseDir / spec.inputName, std::ios::binary);
 			in << input;
 			in.close();
-			if (!in) { out.error = "cannot write " + spec.inputName; return out; }
+			if (!in) {
+			out.kind = FailureKind::WriteInput;
+			out.error = "cannot write " + spec.inputName;
+			return out;
+		}
 		}
 
 		// 2. Program run in the case directory, output redirected to files there. A stop request kills the program.
@@ -228,19 +235,52 @@ namespace
 		opt.stderr_filepath = (caseDir / "stderr.log").string();
 		opt.cancel = stop;
 		const auto run = TK4CPP::Process::Process::run_sync(spec.executable, args, spec.timeout, opt);
-		if (!run) { out.error = "cannot start program: " + run.error().message; return out; }
+		if (!run) {
+			out.kind = FailureKind::StartProgram;
+			out.error = "cannot start program: " + run.error().message;
+			return out;
+		}
 		if (run->cancelled) { out.cancelled = true; out.error = "cancelled"; return out; }
-		if (run->timed_out) { out.error = "timeout"; return out; }
-		if (!run->success()) { out.error = "program did not exit with status 0"; return out; }
+		if (run->timed_out) { out.kind = FailureKind::Timeout; out.error = "timeout"; return out; }
+		if (!run->success()) {
+			out.kind = FailureKind::ExitStatus;
+			out.error = "program did not exit with status 0";
+			return out;
+		}
 
 		// 3. Results from the output file.
 		std::ifstream in(caseDir / spec.outputName, std::ios::binary);
-		if (!in) { out.error = "missing output " + spec.outputName; return out; }
+		if (!in) {
+			out.kind = FailureKind::MissingOutput;
+			out.error = "missing output " + spec.outputName;
+			return out;
+		}
 		std::stringstream buf;
 		buf << in.rdbuf();
-		if (!parseOutput(spec.outputFormat, buf.str(), keys, out.values, out.error)) return out;
+		if (!parseOutput(spec.outputFormat, buf.str(), keys, out.values, out.error)) {
+			out.kind = FailureKind::ParseOutput;
+			return out;
+		}
 		out.ok = true;
 		return out;
+	}
+
+	/// Whether the directory of a sample must survive the call. @p failure is empty for a successful sample.
+	bool shouldKeep(const ExternalSimulatorSpec& spec, std::optional<FailureKind> failure)
+	{
+		if (!failure) return spec.retention == Retention::Always;
+		if (const auto it = spec.keepForFailure.find(*failure); it != spec.keepForFailure.end())
+			return it->second;
+		return spec.retention != Retention::Never;
+	}
+
+	/// Appends @p s to @p canon as "<length>:<bytes>;", so that different lists never give the same text.
+	void appendField(std::string& canon, const std::string& s)
+	{
+		canon += std::to_string(s.size());
+		canon += ':';
+		canon += s;
+		canon += ';';
 	}
 
 	/// Combines the objectives of the cases (Aggregation) and the constraints (Max) into one Evaluation.
@@ -266,6 +306,46 @@ namespace
 	}
 }
 
+std::string simulatorFingerprint(const ExternalSimulatorSpec& spec)
+{
+	std::string canon;
+	appendField(canon, spec.executable);
+	appendField(canon, std::to_string(spec.arguments.size()));
+	for (const auto& a : spec.arguments) appendField(canon, a);
+	appendField(canon, spec.inputTemplate);
+	appendField(canon, std::to_string(spec.caseTemplates.size()));
+	for (const auto& t : spec.caseTemplates) appendField(canon, t);
+	appendField(canon, spec.inputName);
+	appendField(canon, spec.outputName);
+	appendField(canon, std::to_string(static_cast<int>(spec.outputFormat)));
+	appendField(canon, std::to_string(static_cast<int>(spec.aggregation)));
+	appendField(canon, std::to_string(spec.objectiveKeys.size()));
+	for (const auto& k : spec.objectiveKeys) appendField(canon, k);
+	appendField(canon, std::to_string(spec.constraintKeys.size()));
+	for (const auto& k : spec.constraintKeys) appendField(canon, k);
+
+	// FNV-1a, 64 bit.
+	std::uint64_t h = 14695981039346656037ULL;
+	for (const unsigned char c : canon) {
+		h ^= c;
+		h *= 1099511628211ULL;
+	}
+	char buf[32];
+	std::snprintf(buf, sizeof buf, "fnv1a64:%016llx", static_cast<unsigned long long>(h));
+	return buf;
+}
+
+void requireSimulator(const std::map<std::string, std::string>& sessionParameters, const ExternalSimulatorSpec& spec)
+{
+	const auto it = sessionParameters.find(kSimulatorFingerprintKey);
+	if (it == sessionParameters.end())
+		throw std::runtime_error("session has no simulator fingerprint (parameter " + std::string(kSimulatorFingerprintKey) + ")");
+	const std::string given = simulatorFingerprint(spec);
+	if (it->second != given)
+		throw std::runtime_error("session was created with another simulator: stored " + it->second +
+		                         ", given " + given);
+}
+
 Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 {
 	const std::size_t nObj = spec.objectiveKeys.size();
@@ -286,7 +366,6 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 		}
 		TK4CPP::Utility::TempDirectory& dir = *sample;
 		const std::string workdir = dir.path().string();
-		const bool keep = spec.keepFailedDirectories;
 
 		std::vector<std::string> keys = spec.objectiveKeys;
 		keys.insert(keys.end(), spec.constraintKeys.begin(), spec.constraintKeys.end());
@@ -300,7 +379,7 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 				std::error_code ec;
 				std::filesystem::create_directories(caseDirs[k], ec);
 				if (ec) {
-					if (keep) dir.keep();
+					if (shouldKeep(spec, FailureKind::CreateDirectory)) dir.keep();
 					return fail("cannot create case directory: " + ec.message(), workdir);
 				}
 			}
@@ -313,6 +392,7 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 		std::stop_source stopAll;
 		std::mutex mtx;
 		std::string firstError;
+		FailureKind firstKind = FailureKind::ExitStatus;
 		std::vector<CaseOutcome> outcomes(nCases);
 		{
 			std::vector<std::jthread> threads;
@@ -322,7 +402,10 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 					outcomes[k] = runCase(spec, caseDirs[k], templateOf(k), x, keys, stopAll.get_token());
 					if (!outcomes[k].ok && !outcomes[k].cancelled) {
 						std::lock_guard lock(mtx);
-						if (firstError.empty()) firstError = outcomes[k].error;
+						if (firstError.empty()) {
+							firstError = outcomes[k].error;
+							firstKind = outcomes[k].kind;
+						}
 						stopAll.request_stop();
 					}
 				});
@@ -330,9 +413,10 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 		} // jthreads join here
 
 		if (!firstError.empty()) {
-			if (keep) dir.keep();
+			if (shouldKeep(spec, firstKind)) dir.keep();
 			return fail(firstError, workdir);
 		}
+		if (shouldKeep(spec, std::nullopt)) dir.keep();
 		std::vector<std::vector<double>> perCase;
 		perCase.reserve(nCases);
 		for (auto& o : outcomes) perCase.push_back(std::move(o.values));
