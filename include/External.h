@@ -4,7 +4,8 @@
  * @brief Objective functions that run an external program per sample (Fase 10 of doc/status/TODO.md).
  * @details makeExternalFunction() builds a Problem::Function that, for each decision vector:
  *          1. creates a private directory for the sample (TK4CPP::Utility::TempDirectory);
- *          2. writes an input file from a text template, replacing {{x&lt;i&gt;}} by the i-th variable;
+ *          2. writes an input file from a text template, replacing {{x&lt;i&gt;}} by the i-th variable, and writes
+ *             the copiedFiles the same way;
  *          3. runs the program with TK4CPP::Process in that directory, with a timeout and no shell;
  *          4. reads the output file (format chosen by OutputFormat) and takes the requested objectives and constraints.
  *          Every failure (cannot write, launch error, non-zero exit, timeout, missing or non-finite value) marks
@@ -14,9 +15,15 @@
  *          Thread safety: each call uses its own directory, so the returned function may be evaluated
  *          concurrently (thread pool) and in worker processes (ProcessPoolExecutor). The hook onFailure, if set,
  *          may be called from several threads at once.
+ *
+ *          Cancellation: the external program is not cooperative by nature, so it is never waited for without a
+ *          limit. A case that fails stops its sibling cases by killing their program trees (the whole tree, also
+ *          when the program ignores SIGTERM), and every program is bounded by timeout. Objective functions written
+ *          in C++ are not interrupted by the library (see TODO item 130): they must return on their own.
  * @note Requires OPTIPP_WITH_EXTERNAL (library OptiExternal, TK4CPP::Process and TK4CPP::Utility).
  */
 #include <chrono>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <string>
@@ -51,7 +58,17 @@ namespace AnalysisGenerator
 		ExitStatus,      ///< The program exited with a status other than 0.
 		Timeout,         ///< The program exceeded its timeout.
 		MissingOutput,   ///< The output file does not exist or cannot be read.
-		ParseOutput      ///< The output file does not hold the requested values (see the parsers).
+		ParseOutput,     ///< The output file does not hold the requested values (see the parsers).
+		ReadSource,      ///< A file listed in copiedFiles could not be read from the host.
+		WriteCopy        ///< A copied file could not be written into the sample directory.
+	};
+
+	/// A file of the host that is copied into each case directory, with the same placeholders as the input.
+	struct CopiedFile
+	{
+		std::filesystem::path source; ///< File to read. A relative path is resolved against the current directory
+		                              ///< when makeExternalFunction() is called, not at each evaluation.
+		std::string target;           ///< Name inside the case directory. Must be relative, without "..".
 	};
 
 	/// Which sample directories are kept after the evaluation.
@@ -74,6 +91,11 @@ namespace AnalysisGenerator
 		/// the others (their programs are killed) and marks the sample as failed. inputTemplate is then not used.
 		std::vector<std::string> caseTemplates;
 		Aggregation aggregation = Aggregation::Mean; ///< How objectives are combined over the cases.
+		/// Existing host files copied into every case directory before the run. Each is read as text and its
+		/// "{{x<i>}}" placeholders are replaced like the input's, so a parameter file of the simulator can be
+		/// produced from its own template. Read errors and write errors mark the sample as failed. Empty by default.
+		/// Content must be text: the placeholders are replaced in the bytes read, and the copy is written back unchanged otherwise.
+		std::vector<CopiedFile> copiedFiles;
 		std::string inputName = "input.txt";     ///< Input file name inside the sample directory.
 		std::string outputName = "output.txt";   ///< File written by the program, inside the sample directory.
 		OutputFormat outputFormat = OutputFormat::KeyValue; ///< How outputName is parsed.
@@ -92,10 +114,12 @@ namespace AnalysisGenerator
 
 	/**
 	 * @brief Fingerprint of the parts of @p spec that determine the results.
-	 * @details Covers the program, its arguments, the input templates, the input and output names, the output
-	 *          format, the keys and the aggregation. Does not cover timeout, retention or onFailure, which do not
-	 *          change the values of successful samples. The fingerprint is an FNV-1a hash: it detects a changed
-	 *          simulator by accident, it is not a security measure.
+	 * @details Covers the program, its arguments, the input templates, the copied files (target name and the
+	 *          content of the source file as it is now), the input and output names, the output format, the keys
+	 *          and the aggregation. A source file that cannot be read is recorded as such, so the fingerprint still
+	 *          changes when it appears. Does not cover timeout, retention or onFailure, which do not change the
+	 *          values of successful samples. The fingerprint is an FNV-1a hash: it detects a changed simulator by
+	 *          accident, it is not a security measure.
 	 * @return A string "fnv1a64:" followed by 16 hexadecimal digits.
 	 */
 	std::string simulatorFingerprint(const ExternalSimulatorSpec& spec);

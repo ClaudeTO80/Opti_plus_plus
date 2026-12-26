@@ -273,6 +273,15 @@ if (OPTIPP_WITH_EXTERNAL)
 	endif()
 endif()
 
+# Example of an external program as objective (examples/external_simulator.cpp): the program is also its own simulator.
+if (OPTIPP_BUILD_EXAMPLES AND OPTIPP_WITH_EXTERNAL)
+	add_executable(exampleExternalSimulator examples/external_simulator.cpp)
+	target_link_libraries(exampleExternalSimulator OptiExternal)
+	if(BUILD_TESTING)
+		add_test(NAME example_external_simulator COMMAND exampleExternalSimulator)
+	endif()
+endif()
+
 if (OPTIPP_WITH_PROCESSPOOL AND OPTIPP_WITH_EXTERNAL AND BUILD_TESTING)
 	add_executable(testProcessPoolExternal test/test_process_pool_external.cpp)
 	target_link_libraries(testProcessPoolExternal OptiExternal)
