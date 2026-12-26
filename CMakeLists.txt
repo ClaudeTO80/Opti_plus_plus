@@ -47,11 +47,13 @@ if (OPTIPP_WITH_PERSISTENCE)
 		set(TK4CPP_BUILD_${mod} ON CACHE BOOL "" FORCE)
 	endforeach()
 endif()
-# External evaluators need the process module (programs), the utility module (TempDirectory, which needs Thread).
+# External evaluators need the process module (programs), the utility module (TempDirectory, which needs Thread)
+# and the JSON module (OutputFormat::Json).
 if (OPTIPP_WITH_EXTERNAL)
 	set(TK4CPP_BUILD_THREAD ON CACHE BOOL "" FORCE)
 	set(TK4CPP_BUILD_UTILITY ON CACHE BOOL "" FORCE)
 	set(TK4CPP_BUILD_PROCESS ON CACHE BOOL "" FORCE)
+	set(TK4CPP_BUILD_JSON ON CACHE BOOL "" FORCE)
 endif()
 add_subdirectory(3rdParty/TK4CPP)
 
@@ -244,7 +246,7 @@ if (OPTIPP_WITH_EXTERNAL)
 	file(GLOB OptiExternal_src "src/external/*.cpp")
 	add_library(OptiExternal STATIC ${OptiExternal_src})
 	target_include_directories(OptiExternal PUBLIC "include")
-	target_link_libraries(OptiExternal PUBLIC OptiLib TK4CPP::Process TK4CPP::Utility)
+	target_link_libraries(OptiExternal PUBLIC OptiLib TK4CPP::Process TK4CPP::Utility TK4CPP::JSON)
 	set_target_properties(OptiExternal PROPERTIES
 		ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
 		OUTPUT_NAME "OptiExternal")
