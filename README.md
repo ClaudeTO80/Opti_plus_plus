@@ -9,6 +9,7 @@ Every technique is an `Algorithm`: it takes a `Problem` (decision variables with
 - **Optimisers**: NSGA-II for real-coded variables (`Nsga2`), binary-coded NSGA-II with bit-flip mutation only (`Nsga2Binary`), AMGA (`Amga`), VAIS (`Vais`), and opt-aiNet for single-objective multimodal problems (`OptAiNet`).
 - **Combinatorial optimisation**: Ant System and Ant Colony System (`AntColony`, `ConstructiveProblem`).
 - **Robust design** (`RobustDesignAlgorithm`).
+- **Stochastic Design Improvement** (`Sdi`): target-seeking search with a cloud of normal perturbations and the 1/5 rule on the step. Sensitivity maps: Spearman (`Sdi::spearmanMap`) and partial rank correlation (`Sdi::prccMap`), both computed from the screening sample. Uses the header-only Numina statistics and small dense linear algebra.
 
 ## Quick start
 A single entry point, `optimize()`, runs any algorithm on a problem:
@@ -49,7 +50,7 @@ Build options (all default OFF unless noted):
 | `OPTIPP_BUILD_EXAMPLES` | Builds the programs in `examples/` (default ON). |
 | `OPTIPP_BUILD_DOCS` | Adds the `optipp_docs` target, which generates the Doxygen reference (needs Doxygen). |
 
-Third-party code lives in `3rdParty/` as git submodules. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` afterwards. CMake always reads `3rdParty/TK4CPP`, so the submodule is needed for every build, not only for the thread pool and the process pool: without it the configuration stops with "does not contain a CMakeLists.txt file".
+Third-party code lives in `3rdParty/` as git submodules: TK4CPP, NSGA-II-cpp and Numina (`3rdParty/Numina`, header-only, needed by `Sdi`; `OPTIPP_NUMINA_DIR` points to another checkout). Clone with `git clone --recurse-submodules`, or run `git submodule update --init` afterwards. CMake always reads `3rdParty/TK4CPP`, so the submodule is needed for every build, not only for the thread pool and the process pool: without it the configuration stops with "does not contain a CMakeLists.txt file".
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON
