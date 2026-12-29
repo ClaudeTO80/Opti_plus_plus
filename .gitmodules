@@ -4,3 +4,6 @@
 [submodule "3rdParty/NSGA-II-cpp"]
 	path = 3rdParty/NSGA-II-cpp
 	url = https://github.com/SaturnTsen/NSGA-II-cpp
+[submodule "3rdParty/Numina"]
+	path = 3rdParty/Numina
+	url = https://github.com/ClaudeTO80/Numina

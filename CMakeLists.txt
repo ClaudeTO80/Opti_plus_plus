@@ -57,6 +57,12 @@ if (OPTIPP_WITH_EXTERNAL)
 endif()
 add_subdirectory(3rdParty/TK4CPP)
 
+# Numina (3rdParty/Numina, git submodule): header-only statistics and small dense linear algebra used by Sdi.
+set(OPTIPP_NUMINA_DIR "${CMAKE_SOURCE_DIR}/3rdParty/Numina" CACHE PATH "Root of the Numina repository")
+if(NOT EXISTS "${OPTIPP_NUMINA_DIR}/modules/linalg/include/numina/linalg/small_dense.hpp")
+	message(FATAL_ERROR "Numina not found in ${OPTIPP_NUMINA_DIR}: run git submodule update --init 3rdParty/Numina")
+endif()
+
 # Oracle test: NSGA-II-cpp (3rdParty, C++23 with <print>, GCC >= 14 or Clang >= 18 with libc++).
 option(OPTIPP_ORACLE_TESTS "Build the NSGA-II-cpp oracle test (needs C++23 <print>)" OFF)
 
@@ -80,6 +86,10 @@ file(GLOB AnalysisLib_src "src/*.cpp")
 #IF(${BUILD_TYPE} MATCHES "Static" OR ${BUILD_TYPE} MATCHES "Both")
 	add_library(OptiLib STATIC ${AnalysisLib_src})
 	target_link_libraries(OptiLib PUBLIC TK4CPP::Sampling)
+	target_include_directories(OptiLib PUBLIC
+		${OPTIPP_NUMINA_DIR}/modules/storage/include
+		${OPTIPP_NUMINA_DIR}/modules/statistics/include
+		${OPTIPP_NUMINA_DIR}/modules/linalg/include)
 
 if (OPTIPP_WITH_THREADPOOL)
 	target_link_libraries(OptiLib PUBLIC TK4CPP::Thread)
@@ -186,6 +196,10 @@ if(BUILD_TESTING)
 	add_executable(testDoePhase9 test/test_doe_phase9.cpp)
 	target_link_libraries(testDoePhase9 OptiLib)
 	add_test(NAME doe_phase9 COMMAND testDoePhase9)
+
+	add_executable(testSdi test/test_sdi.cpp)
+	target_link_libraries(testSdi OptiLib)
+	add_test(NAME sdi COMMAND testSdi)
 
 	if (OPTIPP_WITH_PROCESSPOOL)
 		add_executable(testProcessPool test/test_process_pool.cpp)
