@@ -4,6 +4,7 @@ Aggiornato al 2026-12-26. Voci chiuse con ✅ e criterio verificato. Flusso di d
 
 ## Stato dei merge
 
+- `feat/sdi` → `master` (PR #34, `2f903a2`): `Sdi` (Stochastic Design Improvement), mappe di sensibilità Spearman e PRCC, sottomodulo `3rdParty/Numina` (`08fbcbb`, PR #6 di Numina).
 - PR #2 → `master` (`1b3695f`): build ripristinata, esecuzione parallela opzionale (TK4CPP::Thread).
 - PR #3 → `master` (`a7796a7`): classe base `Algorithm`, `Explorer`, `Nsga2`, `RobustDesignAlgorithm`, sottomoduli in `3rdParty/`, fix del Latin Hypercube e del Full Factorial.
 - `feat/model-algorithm-adapter` → `master`: `Model::run(Algorithm&)`, adattatore `Model` → `Problem`, OptiLib rimosso dai riferimenti.
@@ -158,6 +159,19 @@ Le voci sono elencate in base a quanto documentato nei README dei moduli (letti 
 129. ✅ **Utility: directory temporanea per campione.** `TK4CPP::Utility::TempDirectory` (header-only): creazione atomica, rimozione senza seguire link simbolici, `keep()`. Cinque test in TK4CPP, incluso un test di creazione concorrente di 1000 directory e uno di link simbolico. Usato da `makeExternalFunction`.
 130. ✅ **Thread: cancellazione dei sottotask.** Decisione: Opti++ non aggiunge un limite di attesa alle funzioni obiettivo scritte in C++. Non ricevono uno `stop_token`, e `Model` e `Algorithm` attendono i propri task fino al loro ritorno: il contratto è che una funzione obiettivo ritorni da sola, ed è scritto in `External.h`. Per i programmi esterni la cancellazione è garantita in altro modo: un fallimento di un caso uccide l'albero di processi dei fratelli, e ogni programma è limitato dal timeout. Verificato in `testNonCooperativeCases`: un programma che ignora SIGTERM e SIGINT, sia nel caso di fallimento di un fratello sia allo scadere del timeout, termina il campione in meno di 10 s con motivo corretto. La voce 29 di TK4CPP resta aperta nel repo TK4CPP, che non è stato modificato.
 131. ✅ **Sanitizer sul modulo Process (Linux).** `process_tests` con ASan + UBSan, Debug, GCC 13.3: nessun report, 57 test, 0 check falliti. Non eseguito su Clang, macOS, Windows.
+
+## Fase 11 — Stochastic Design Improvement (`feat/sdi`, PR #34)
+
+Numina fornisce le primitive senza Eigen (`numina/linalg/small_dense.hpp`, `numina/statistics/rank.hpp`).
+
+132. ✅ **`Sdi`: screening, centro e iterazioni.** Latin hypercube di `initialSamples` punti, scala di ogni obiettivo dalla deviazione dei punti riusciti, centro al punto ammissibile più vicino al target (o a violazione minima se non ce ne sono). Ogni iterazione: `batchSize` perturbazioni normali del centro, troncate ai bound. Regola 1/5 sul passo (×1.15 sopra il 25% di migliorativi, ×0.80 sotto il 15%). Arresto anticipato dopo `stagnantBatchesToStop` batch stagnanti. Verificato: `test_sdi` 16/16 (sfera 4-D con target 0: punto più vicino a 0.31 dall'origine con 180 valutazioni invece di 196 per stagnazione; vincolo x0 ≥ 1: obiettivo migliore 1.43 contro ottimo 1; determinismo con seme fisso; errori di validazione). Suite CTest completa 21/21, GCC 13.3 Debug.
+133. ✅ **Sensibilità: Spearman e PRCC.** `Sdi::spearmanMap` e `Sdi::prccMap`, da calcolare sul campione di screening (`iterations = 0`). Il PRCC è NaN se la matrice di correlazione per ranghi è singolare (per esempio un obiettivo che dipende esattamente da una sola variabile). Verificato: `f = 3·x0 + 0.5·x1` con input indipendenti, Spearman (x0, x1) = (0.99, 0.19), PRCC (x0, x1) = (0.999, 0.95).
+134. ☐ **ULHS e Iman-Conover.** Decorrelazione del campione di screening con `whiten_scores` di Numina. Da fare in `Sdi` o in un sampler separato.
+135. ☐ **Verifica Monte Carlo della nota.** Campione completo attorno al risultato, CoV e distanza di Kolmogorov–Smirnov dalla normale (`stats::RobustnessVerifica` nel piano).
+136. ☐ **Variable freezing.** Esclusione temporanea delle variabili con |ρ| o |PRCC| sotto soglia, con riscalatura di σ in funzione di d_eff.
+137. ☐ **Benchmark multimodali e confronto con CMA-ES / RSM.** La nota attribuisce a SDI un ruolo locale; va misurato su più seed e su Rastrigin, non solo su un seed.
+138. ☐ **Doxygen del modulo `Sdi`.** Non generato in questo ambiente.
+139. ☐ **Jacobi a grandi dimensioni.** `jacobi_eigen` costa O(d³) per sweep (0.30 s a n = 200, non misurato oltre). Valutare tridiagonalizzazione + QR implicita se serve d ≥ 500.
 
 ## Note aperte
 
