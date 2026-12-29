@@ -9,7 +9,7 @@ Every technique is an `Algorithm`: it takes a `Problem` (decision variables with
 - **Optimisers**: NSGA-II for real-coded variables (`Nsga2`), binary-coded NSGA-II with bit-flip mutation only (`Nsga2Binary`), AMGA (`Amga`), VAIS (`Vais`), and opt-aiNet for single-objective multimodal problems (`OptAiNet`).
 - **Combinatorial optimisation**: Ant System and Ant Colony System (`AntColony`, `ConstructiveProblem`).
 - **Robust design** (`RobustDesignAlgorithm`).
-- **Stochastic Design Improvement** (`Sdi`): target-seeking search with a cloud of normal perturbations and the 1/5 rule on the step. Sensitivity maps: Spearman (`Sdi::spearmanMap`) and partial rank correlation (`Sdi::prccMap`), both computed from the screening sample. Uses the header-only Numina statistics and small dense linear algebra.
+- **Stochastic Design Improvement** (`Sdi`): target-seeking search with a cloud of normal perturbations and the 1/5 rule on the step. Sensitivity maps: Spearman (`Sdi::spearmanMap`) and partial rank correlation (`Sdi::prccMap`), both computed from the screening sample. Screening design (`SdiParameters::screening`): plain Latin hypercube by default, or decorrelated with `ulhs()` or Iman-Conover towards a target correlation matrix (`imanConover()`, `CorrelatedSampling.h`). Uses the header-only Numina statistics and small dense linear algebra.
 
 ## Quick start
 A single entry point, `optimize()`, runs any algorithm on a problem:
@@ -36,7 +36,7 @@ Result result = optimize(problem, nsga2);
 When the objective is computed by a program that reads and writes files (a solver, a simulator), `makeExternalFunction()` in `External.h` turns its description into the objective function of a `Problem` (build with `OPTIPP_WITH_EXTERNAL=ON`). For each sample it creates a private directory and writes the input from a template in which `{{x0}}`, `{{x1}}`, ... are replaced by the variables. It can also copy existing host files into that directory with the same replacement (`copiedFiles`). The program runs without a shell and with a timeout. The objectives and constraints are read from the output file, in key/value, CSV or JSON format. A failed run marks the sample as failed, and `Retention` decides which directories are kept. [examples/external_simulator.cpp](examples/external_simulator.cpp) shows the whole loop, using the same executable as driver and as simulator.
 
 ## Compilation
-The project is built with CMake 3.10 or later and requires a compiler with C++23 support. The CI builds it with GCC 13 and with Clang 20 on libstdc++ 14. Verified locally: GCC 13.3, Debug, serial build, 22 of 22 tests passing. Clang 18 on libstdc++ 13 does not build, because `std::expected` is missing and the Sobol design of TK4CPP::Sampling needs it. Windows and MSVC are not verified yet.
+The project is built with CMake 3.10 or later and requires a compiler with C++23 support. The CI builds it with GCC 13 and with Clang 20 on libstdc++ 14. Verified locally: GCC 13.3, Debug, serial build, 24 of 24 tests passing. Clang 18 on libstdc++ 13 does not build, because `std::expected` is missing and the Sobol design of TK4CPP::Sampling needs it. Windows and MSVC are not verified yet.
 
 Build options (all default OFF unless noted):
 

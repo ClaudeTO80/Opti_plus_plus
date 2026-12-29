@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "CorrelatedSampling.h"
 #include "Problem.h"
 #include "numina/linalg/small_dense.hpp"
 #include "numina/statistics.hpp"
@@ -167,6 +168,13 @@ namespace AnalysisGenerator
 		validate();
 		if (target.size() != problem.numObjectives())
 			throw std::invalid_argument("Sdi: target must have one value per objective");
+		if (screening != ScreeningDesign::LatinHypercube)
+		{
+			if (initialSamples <= problem.numVariables())
+				throw std::invalid_argument("Sdi: correlated screening needs more initial samples than variables");
+		}
+		if (screening == ScreeningDesign::ImanConover)
+			validateTargetCorrelation(screeningCorrelation, problem.numVariables());
 	}
 
 	Sdi::Sdi(SdiParameters params) : options(std::move(params))
@@ -195,6 +203,10 @@ namespace AnalysisGenerator
 
 		// 1. Screening.
 		auto screen = latinHypercube(options.initialSamples, bounds, gen);
+		if (options.screening == ScreeningDesign::Ulhs)
+			screen = ulhs(screen);
+		else if (options.screening == ScreeningDesign::ImanConover)
+			screen = imanConover(screen, options.screeningCorrelation);
 		auto screenEvals = evaluateBatch(problem, screen);
 		record(screen, screenEvals);
 

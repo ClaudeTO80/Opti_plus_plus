@@ -5,8 +5,12 @@
 #include <stdexcept>
 #include <vector>
 
+#include <span>
+#include <algorithm>
+
 #include "Problem.h"
 #include "Sdi.h"
+#include "numina/statistics.hpp"
 
 using namespace AnalysisGenerator;
 
@@ -157,6 +161,78 @@ int main()
 		// x1 keeps a high partial coefficient even though its marginal Spearman coefficient is small.
 		CHECK(prcc[0][0] > 0.9);
 		CHECK(prcc[1][0] > 0.9);
+	}
+
+	// Correlated screening: the screening points carry the requested rank correlation between variables.
+	// Problem with two variables and one objective; only the screening points are used (iterations = 0).
+	auto sum2 = [] {
+		std::vector<std::pair<double, double>> bounds(2, { -5.0, 5.0 });
+		auto f = [](const std::vector<double>& x) {
+			Evaluation e;
+			e.objectives = { x[0] + x[1] };
+			return e;
+		};
+		return Problem(bounds, { Sense::Minimize }, 0, f);
+	};
+	auto pairSpearman = [](const Result& r) {
+		std::vector<double> a, b;
+		for (std::size_t i = 0; i < 300; ++i)
+		{
+			a.push_back(r.x[i][0]);
+			b.push_back(r.x[i][1]);
+		}
+		return *numina::statistics::spearman_correlation(std::span<const double>(a), std::span<const double>(b));
+	};
+	{
+		auto problem = sum2();
+		SdiParameters p({ 0.0 });
+		p.initialSamples = 300;
+		p.iterations = 0;
+		p.screening = ScreeningDesign::Ulhs;
+		Sdi sdi(p);
+		sdi.setSeed(9);
+		Result r = sdi.run(problem);
+		CHECK(r.x.size() == 300);
+		const double rho = pairSpearman(r);
+		std::printf("sdi screening ULHS: spearman(x0, x1) = %.4f\n", rho);
+		CHECK(std::abs(rho) < 0.03);
+	}
+	{
+		auto problem = sum2();
+		SdiParameters p({ 0.0 });
+		p.initialSamples = 300;
+		p.iterations = 0;
+		p.screening = ScreeningDesign::ImanConover;
+		p.screeningCorrelation = { { 1.0, 0.7 }, { 0.7, 1.0 } };
+		Sdi sdi(p);
+		sdi.setSeed(9);
+		Result r = sdi.run(problem);
+		const double rho = pairSpearman(r);
+		std::printf("sdi screening Iman-Conover: spearman(x0, x1) = %.4f (target 0.7)\n", rho);
+		CHECK(std::abs(rho - 0.7) < 0.07);
+	}
+	{
+		// Invalid screening setups are rejected before any evaluation.
+		SdiParameters wrongSize({ 0.0 });
+		wrongSize.screening = ScreeningDesign::ImanConover;
+		wrongSize.screeningCorrelation = { { 1.0 } };
+		SdiParameters tooFewSamples({ 0.0 });
+		tooFewSamples.screening = ScreeningDesign::Ulhs;
+		tooFewSamples.initialSamples = 2;
+		int evaluations = 0;
+		auto counted = [&evaluations](const std::vector<double>& x) {
+			++evaluations;
+			Evaluation e;
+			e.objectives = { x[0] };
+			return e;
+		};
+		Problem counting({ { -1.0, 1.0 }, { -1.0, 1.0 } }, { Sense::Minimize }, 0, counted);
+		bool rejectedSize = false, rejectedSamples = false;
+		try { Sdi s(wrongSize); (void)s.run(counting); } catch (const std::invalid_argument&) { rejectedSize = true; }
+		try { Sdi s(tooFewSamples); (void)s.run(counting); } catch (const std::invalid_argument&) { rejectedSamples = true; }
+		CHECK(rejectedSize);
+		CHECK(rejectedSamples);
+		CHECK(evaluations == 0);
 	}
 
 	std::printf("%d checks, %d failures\n", g_checks, g_failures);
