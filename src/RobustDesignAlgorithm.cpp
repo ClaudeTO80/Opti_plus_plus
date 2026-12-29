@@ -1,3 +1,7 @@
+/**
+ * @file RobustDesignAlgorithm.cpp
+ * @brief Robust design technique: perturbs the nominal solutions of a base algorithm and reports their statistics.
+ */
 #include "RobustDesignAlgorithm.h"
 #include "Pareto.h"
 #include <algorithm>
@@ -44,7 +48,7 @@ namespace AnalysisGenerator
 		base_->setThreads(threads());
 		Result nominal = base_->run(problem);
 
-		// Points to make robust: the Pareto front when there is one, every point otherwise.
+		// Points to make robust: the Pareto front of the nominal result, or every point when that front is empty.
 		std::vector<std::size_t> selected = nominal.pareto;
 		if (selected.empty())
 		{
@@ -66,6 +70,7 @@ namespace AnalysisGenerator
 			for (auto& x : perturbed)
 				for (std::size_t i = 0; i < x.size(); ++i)
 				{
+						// A zero sigma leaves that variable at its nominal value.
 					if (sigma[i] == 0.0)
 						continue;
 					x[i] = std::clamp(x[i] + sigma[i] * noise(gen), bounds[i].first, bounds[i].second);
@@ -88,6 +93,7 @@ namespace AnalysisGenerator
 			std::vector<double> stdev(m, 0.0);
 			if (n >= 2)
 			{
+				// Mean and sample standard deviation (divisor n - 1) of the successful perturbations.
 				for (const Evaluation* e : ok)
 					for (std::size_t k = 0; k < m; ++k)
 						mean[k] += e->objectives[k];
@@ -109,14 +115,15 @@ namespace AnalysisGenerator
 				stdev.assign(m, std::numeric_limits<double>::infinity());
 			}
 
-			// Robust means feasible under every perturbation: one failed perturbation makes the point
-			// infeasible, so it is never selected into the Pareto front.
+			// A point is robust when every perturbation succeeded. Otherwise its violation is +infinity, so it is
+			// infeasible and fillPareto() never selects it. For a robust point the violation of the nominal point is kept.
 			const bool robust = (n == samples);
 
 			result.x.push_back(nominal.x[idx]);
 			result.f.push_back(mean);
 			result.fStd.push_back(stdev);
 			result.violation.push_back(robust ? nominal.violation[idx] : std::numeric_limits<double>::infinity());
+			// The Pareto front is computed on the minimisation form of the means.
 			fMinMean.push_back(toMinimisation(problem, mean));
 		}
 

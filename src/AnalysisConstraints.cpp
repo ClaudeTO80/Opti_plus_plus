@@ -1,3 +1,4 @@
+/** @file AnalysisConstraints.cpp  @brief Implementation of AnalysisConstraint, its factory and the ordered constraint set. */
 #include "STLHeaders.h"
 #include "AnalysisConstraints.h"
 
@@ -30,6 +31,11 @@ vector<double> AnalysisConstraint::values()
 	return av_; 
 }
 		
+/**
+ * @brief Double bounded constraint lb <= value <= ub.
+ * @details An empty name returns early and leaves the object unset: empty name and bound [0, 0]. If lb > ub the limits are not stored
+ * and the constraint is built as [0, 0] with type DB_. A NaN limit fails the same test and gives [0, 0] too.
+ */
 AnalysisConstraint::AnalysisConstraint(std::string name, double lb, double ub)
 {
 	if (name.empty())
@@ -47,6 +53,11 @@ AnalysisConstraint::AnalysisConstraint(std::string name, double lb, double ub)
 	buildBound();
 }
 
+/**
+ * @brief Single-limit constraint: LB_ (value >= @p value) or UB_ (value <= @p value).
+ * @details The other limit stays at 0. For any other type the constraint is built as [0, 0] with type DB_.
+ * An empty name leaves the object unset, as in the double bounded constructor. A NaN value makes buildBound() throw.
+ */
 AnalysisConstraint::AnalysisConstraint(std::string name, ConstrType type, double value)
 {
 	if (name.empty())
@@ -69,6 +80,11 @@ AnalysisConstraint::AnalysisConstraint(std::string name, ConstrType type, double
 	buildBound();
 }
 
+/**
+ * @brief Constraint satisfied only by the listed values (type AV_), compared exactly.
+ * @details An empty list or a NaN value makes the ValuesList bound throw std::invalid_argument from buildBound().
+ * An empty name leaves the object unset.
+ */
 AnalysisConstraint::AnalysisConstraint(std::string name, std::vector<double> values)
 {
 	if (name.empty())
@@ -97,6 +113,12 @@ std::shared_ptr<AnalysisConstraint> AnalysisConstraintCreator::createConstraint(
 }
 
 
+/**
+ * @brief Creates a double bounded constraint and appends it to the set.
+ * @details The constraint is appended even if its name is empty or already used. For a duplicate name the vector keeps both entries,
+ * while getIndex() and the name map keep the first one. The two overloads below behave the same way.
+ * @return The new constraint.
+ */
 std::shared_ptr<AnalysisConstraint> AnalysisConstraints::addConstraint(std::string name, double lb, double ub)
 {
 	auto temp = AnalysisConstraintCreator::createConstraint(name, lb,ub);
@@ -156,6 +178,10 @@ int AnalysisConstraints::getIndex(string name)
 const vector<shared_ptr<AnalysisConstraint>>& AnalysisConstraints::getConstraints() { return constrVect_; }
 	
 
+/**
+ * @brief Appends @p constr to the vector and to the name and position maps.
+ * @details No null check is made. The maps use insert(), so for a duplicate name they keep the first entry.
+ */
 void AnalysisConstraints::addConstraint(shared_ptr<AnalysisConstraint>& constr)
 {
 	constrVect_.push_back(constr);
@@ -180,6 +206,10 @@ void AnalysisConstraints::addConstraint(shared_ptr<AnalysisConstraint>& constr)
 //}
 
 
+/**
+ * @brief Position of the constraint named @p name, or -1.
+ * @details Same lookup as getIndex().
+ */
 const int AnalysisConstraints::findElement(string name)
 {
 	auto temp = pos_.find(name);
@@ -193,6 +223,11 @@ const int AnalysisConstraints::findElement(string name)
 
 
 
+/**
+ * @brief Creates bound_ from type_ and the limits.
+ * @details LB_ gives LowerBounded(lb_), UB_ gives UpperBounded(ub_) and AV_ gives ValuesList(av_). Any other type gives DoubleBounded(lb_, ub_).
+ * The bound constructors throw std::invalid_argument on a NaN limit or on an empty or NaN value list.
+ */
 void AnalysisConstraint::buildBound()
 {
 	switch (type_)

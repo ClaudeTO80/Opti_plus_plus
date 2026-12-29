@@ -1,3 +1,6 @@
+/** @file Explorer.cpp
+ *  @brief Execution of the Explorer technique: builds a sampling plan, evaluates it and reports its Pareto front.
+ */
 #include "Explorer.h"
 #include "AnalysisGenerator.h"
 #include <memory>
@@ -59,12 +62,14 @@ namespace AnalysisGenerator
 			if (options.method == Method::FullFactorial)
 			{
 				generator = std::make_shared<FullFactorial>(block);
+				// Same level count for every variable.
 				for (const auto& name : names)
 					generator->setOption(name, sizeStr);
 			}
 			else
 			{
 				auto lh = std::make_shared<LatinHypercube>(block);
+				// The strata permutation is seeded from the explorer seed: same seed, same design.
 				lh->setSeed(seed());
 				lh->setOption("numSamples", sizeStr);
 				generator = lh;
@@ -74,6 +79,7 @@ namespace AnalysisGenerator
 			design = generator->getMatrix();
 		}
 
+		// violationOf() is infinity for a failed point, so fillPareto() leaves it out of the Pareto set.
 		Result result;
 		result.x = design;
 		auto evals = evaluateBatch(problem, design);

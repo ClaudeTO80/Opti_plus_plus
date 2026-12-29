@@ -1,3 +1,6 @@
+/** @file Algorithm.cpp
+ *  @brief Batch evaluation, objective conversion and Pareto filling of the Algorithm base class.
+ */
 #include "Algorithm.h"
 #include "Pareto.h"
 #include <cmath>
@@ -35,6 +38,7 @@ namespace AnalysisGenerator
 
 		auto evalOne = [&problem, &xs](std::size_t i) -> Evaluation
 		{
+			// evaluateOrFail() turns a std::exception or a NaN objective into a failed evaluation.
 			return evaluateOrFail(problem, xs[i]);
 		};
 
@@ -70,6 +74,7 @@ namespace AnalysisGenerator
 				fut.wait();
 			if (refused)
 				throw std::runtime_error("Algorithm::evaluateBatch: thread pool refused a task");
+			// Tasks were submitted in input order, so futures[i] holds the evaluation of xs[i].
 			for (std::size_t i = 0; i < futures.size(); ++i)
 				out[i] = futures[i].get();
 			return out;
@@ -98,6 +103,8 @@ namespace AnalysisGenerator
 		if (fronts.empty())
 			return;
 
+		// Constrained dominance places feasible points in front 0 whenever one exists. The filter
+		// therefore changes the result only when no point is feasible, and then the set is empty.
 		for (std::size_t idx : fronts.front())
 			if (result.violation[idx] == 0.0)
 				result.pareto.push_back(idx);

@@ -1,3 +1,7 @@
+/**
+ * @file DesignAnalysis.cpp
+ * @brief Least squares fit, F and t tests, lack-of-fit test and ANOVA for designed experiments.
+ */
 #include "DesignAnalysis.h"
 
 #include <algorithm>
@@ -14,11 +18,15 @@ namespace AnalysisGenerator
 		// Relative tolerance on the diagonal of R: below it the model matrix is treated as rank deficient.
 		constexpr double rankTolerance = 1e-10;
 
+		/** @brief True when @p terms includes the two-factor interactions (LinearInteractions and Quadratic). */
 		bool hasInteractions(ModelTerms terms) { return terms != ModelTerms::Linear; }
+		/** @brief True when @p terms includes the pure quadratic terms. */
 		bool hasQuadratic(ModelTerms terms) { return terms == ModelTerms::Quadratic; }
 
-		// Continued fraction of the incomplete beta function, evaluated with the modified Lentz method.
-		// Converges fast for x < (a+1)/(a+b+2), which is the only range where it is used.
+		/**
+		 * @brief Continued fraction of the incomplete beta function, evaluated with the modified Lentz method.
+		 * @details Converges fast for x < (a+1)/(a+b+2), which is the only range where it is used.
+		 */
 		double betaContinuedFraction(double x, double a, double b)
 		{
 			constexpr int maxIterations = 1000;
@@ -79,7 +87,7 @@ namespace AnalysisGenerator
 			return 1.0 - std::exp(lnFront) * betaContinuedFraction(1.0 - x, b, a) / b;
 		}
 
-		// Name of factor j in labels: A, B, ..., and X<j> past the 26th letter.
+		/** @brief Label of factor @p j: A, B, ..., Z, then X<j> past the 26th factor. */
 		std::string factorName(std::size_t j)
 		{
 			if (j < 26)
@@ -87,7 +95,10 @@ namespace AnalysisGenerator
 			return "X" + std::to_string(j);
 		}
 
-		// Ratio num / den that does not produce NaN: a zero denominator gives infinity, or zero for a zero numerator.
+		/**
+		 * @brief Ratio num / den that never produces NaN.
+		 * @details For den > 0 the result is num / den. Otherwise it is +infinity when num > 0 and 0 when num <= 0.
+		 */
 		double safeRatio(double num, double den)
 		{
 			if (den > 0.0)
@@ -117,6 +128,7 @@ namespace AnalysisGenerator
 			return std::numeric_limits<double>::quiet_NaN();
 		if (std::isinf(t))
 			return 0.0;
+		// Student's t tail written as I_{df/(df+t^2)}(df/2, 1/2).
 		return regularizedIncompleteBeta(df / (df + t * t), df / 2.0, 0.5);
 	}
 
@@ -189,9 +201,11 @@ namespace AnalysisGenerator
 				colNorm += A[i][k] * A[i][k];
 			colNorm = std::sqrt(colNorm);
 
+			// A column whose remaining norm is negligible against its original norm is linearly dependent.
 			if (originalNorm[k] == 0.0 || colNorm <= rankTolerance * originalNorm[k])
 				throw std::invalid_argument("fitOls: model matrix is rank deficient at column " + std::to_string(k));
 
+			// Sign of alpha opposite to A[k][k], so that v[k] = A[k][k] - alpha does not cancel.
 			const double alpha = A[k][k] > 0.0 ? -colNorm : colNorm;
 			std::vector<double> v(n, 0.0);
 			for (std::size_t i = k; i < n; ++i)
@@ -201,6 +215,7 @@ namespace AnalysisGenerator
 			double vv = 0.0;
 			for (std::size_t i = k; i < n; ++i)
 				vv += v[i] * v[i];
+			// Zero reflector: the column is left unchanged and no update is applied.
 			if (vv == 0.0)
 				continue;
 
@@ -232,7 +247,7 @@ namespace AnalysisGenerator
 			fit.coefficients[kk] = s / A[kk][kk];
 		}
 
-		// Rinv (upper triangular), so that (X'X)^-1 = Rinv Rinv^T. Its diagonal gives the coefficient variances.
+		// Rinv = R^-1 (upper triangular), so that (X'X)^-1 = Rinv Rinv^T. Entry (i, i) of (X'X)^-1 is the squared norm of row i of Rinv.
 		std::vector<std::vector<double>> Rinv(p, std::vector<double>(p, 0.0));
 		for (std::size_t c = 0; c < p; ++c)
 		{
@@ -269,6 +284,7 @@ namespace AnalysisGenerator
 		                     ? 1.0 - (1.0 - fit.r2) * static_cast<double>(n - 1) / static_cast<double>(fit.dfResidual)
 		                     : 0.0;
 
+		// Var(b_i) = sigma2 * (X'X)^-1_ii = sigma2 * sum_j Rinv[i][j]^2.
 		fit.standardErrors.resize(p);
 		for (std::size_t i = 0; i < p; ++i)
 		{
@@ -309,10 +325,13 @@ namespace AnalysisGenerator
 
 		const OlsFit fit = fitOls(modelMatrix(coded, terms), y);
 		out.ssLof = fit.sse - out.ssPure;
+		// Tiny negative values are rounding noise and are clipped to zero.
 		if (out.ssLof < 0.0 && out.ssLof > -rankTolerance * (fit.sst + 1.0))
-			out.ssLof = 0.0;  // Rounding noise only.
+			out.ssLof = 0.0;
 		out.dfLof = fit.dfResidual >= out.dfPure ? fit.dfResidual - out.dfPure : 0;
 
+		// The test needs pure error df, lack-of-fit df, and a non-zero pure error sum of squares
+		// (replicates with identical responses give none).
 		out.computable = out.dfPure > 0 && out.dfLof > 0 && out.ssPure > 0.0;
 		if (out.computable)
 			out.fStatistic = (out.ssLof / static_cast<double>(out.dfLof)) / (out.ssPure / static_cast<double>(out.dfPure));
@@ -354,6 +373,7 @@ namespace AnalysisGenerator
 			const double scale = term.kind == TermEstimate::Kind::Effect ? 2.0 : 1.0;
 			term.estimate = scale * fit.coefficients[t];
 			term.standardError = scale * fit.standardErrors[t];
+			// Zero standard error: t is 0 for a zero estimate and +/-infinity otherwise.
 			if (term.standardError > 0.0)
 				term.tStatistic = term.estimate / term.standardError;
 			else

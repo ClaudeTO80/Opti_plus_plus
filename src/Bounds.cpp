@@ -1,3 +1,4 @@
+/** @file Bounds.cpp  @brief Implementation of the Bound classes: satisfaction, distance and violation. */
 #include "Bounds.h"
 
 #include <cmath>
@@ -66,6 +67,10 @@ namespace AnalysisGenerator
 
 	// DoubleBounded
 
+	/**
+	 * @brief Checks the limits.
+	 * @details Checks for NaN limits first, then for lb > ub. Throws std::invalid_argument on either failure.
+	 */
 	DoubleBounded::DoubleBounded(double lb, double ub) : lb_(lb), ub_(ub)
 	{
 		if (std::isnan(lb) || std::isnan(ub))
@@ -86,6 +91,10 @@ namespace AnalysisGenerator
 
 	// ValuesList
 
+	/**
+	 * @brief Validates and stores the admissible values.
+	 * @details Checks, in order: values not empty, no NaN value, tolerance neither NaN nor negative. The first failure throws std::invalid_argument.
+	 */
 	ValuesList::ValuesList(std::vector<double> values, double tolerance)
 		: values_(std::move(values)), tolerance_(tolerance)
 	{

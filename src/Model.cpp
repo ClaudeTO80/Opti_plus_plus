@@ -1,3 +1,6 @@
+/** @file Model.cpp
+ *  @brief Legacy Model: runs the objective function on the samples of a generator, and adapts the block to a Problem for the Algorithm hierarchy.
+ */
 #include "Model.h"
 #include "AnalysisConstraints.h"
 #include "RobustDesign.h"
@@ -41,7 +44,8 @@ std::vector<bool> Model::evalObjectives(std::size_t dim)
 {
 	std::vector<bool> ok(dim, false);
 
-	// A sample whose objective function throws is marked as failed and the run goes on.
+	// An std::exception thrown by the objective function makes that sample count as not evaluated (ok is false).
+	// The message goes to std::cerr and the run goes on. Other exception types propagate.
 	auto evalOne = [this](std::size_t i) -> bool
 	{
 		try
@@ -58,6 +62,7 @@ std::vector<bool> Model::evalObjectives(std::size_t dim)
 #ifdef OPTIPP_WITH_THREADPOOL
 	if (threads_ > 1 && dim > 1)
 	{
+		// Parallel path: one task per sample. Progress lines are printed only by the serial path.
 		TK4CPP::TP::ThreadPoolConfig cfg;
 		cfg.minThreads = threads_;
 		cfg.maxThreads = threads_;
@@ -155,6 +160,8 @@ void Model::run()
 					stdDevs.push_back(curr->stdDeviation() * block_->getValue(curr->name(), i) / 100);
 			});
 
+			// Robust design: numSamples_ perturbations of the point are evaluated on a clone of the block. The mean
+			// and the standard deviation of each base objective, over the point and its perturbations, are stored for sample i.
 			RobustDesignGenerator rdg(block_->getSample(i)->getValues(),stdDevs,numSamples_);
 			rdg.generate();
 			auto rdgMatrix = rdg.getMatrix();
@@ -175,6 +182,7 @@ void Model::run()
 
 			for (int j = 1; j <= numSamples_; ++j)
 			{
+				// A perturbation whose objective function returns false keeps 0 in objs, and still counts in the mean and standard deviation.
 				bool ok = objf_(tempBlock, j);
 
 				if (ok)
@@ -194,6 +202,8 @@ void Model::run()
 			}
 		}
 
+		// Constraints are checked only when the objective function returned true. Otherwise the sample keeps
+		// the initial feasibility flag (true) set by addSample().
 		if (ret)
 		{
 			vector<shared_ptr<AnalysisConstraint>> constr = block_->getConstraints();
@@ -214,7 +224,8 @@ void Model::run()
 
 namespace
 {
-	/// Violation of one constraint in the convention g(x) <= 0 when satisfied (same rules as AnalysisConstraint::isSatisfied).
+	/// Violation of one constraint in the convention g(x) <= 0 when satisfied. LB_, UB_ and DB_ use the comparisons of the bound classes;
+	/// AV_ uses exact equality, without the tolerance of ValuesList::isSatisfied.
 	/// A NaN value counts as violated, as it does in isSatisfied.
 	double constraintViolation(AnalysisConstraint::ConstrType type, double lb, double ub,
 	                           const std::vector<double>& allowed, double value)
@@ -249,7 +260,7 @@ Problem Model::toProblem()
 		throw std::logic_error("Model::run: objective function not set (call setObjf first)");
 
 	// Definitions of the block (parameters, objectives, constraints). Samples are copied too, but they
-	// are not used: every evaluation works on its own copy with one sample added at the end.
+	// are not evaluated: every evaluation works on its own copy, and its point is appended after them.
 	auto tpl = block_->clone();
 
 	std::vector<std::pair<double, double>> bounds;
@@ -302,7 +313,9 @@ Problem Model::toProblem()
 
 	auto evaluate = [tpl, objf, cons, worst, numCons](const std::vector<double>& x) -> Evaluation
 	{
+		// An std::exception from objf is caught by evaluateOrFail(), which marks the point as failed; other exceptions propagate.
 		auto work = tpl->clone();
+		// Index of the new point: it follows the samples copied from the block.
 		const int index = (int)work->getNumSamples();
 		if (!work->addSample(x))
 			throw std::runtime_error("Model::run: the parameter block refused a sample");
@@ -310,6 +323,7 @@ Problem Model::toProblem()
 		Evaluation e;
 		if (!objf(work, index))
 		{
+			// A failed sample: worst objective values, and every constraint violated (g = 1).
 			e.objectives = worst;
 			e.constraints.assign(numCons, 1.0);
 			e.failed = true;

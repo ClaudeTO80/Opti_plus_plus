@@ -1,3 +1,4 @@
+/** @file AntColony.cpp  @brief Ant System and Ant Colony System: AntColony::run and the construction and update rules. */
 #include "AntColony.h"
 #include <algorithm>
 #include <cmath>
@@ -8,6 +9,7 @@ namespace AnalysisGenerator
 {
 	namespace
 	{
+		/// Cost of a failed solution.
 		const double kInf = std::numeric_limits<double>::infinity();
 
 		/// Pheromone on the arcs (from, to); the extra row n is the start state of the construction.
@@ -16,20 +18,26 @@ namespace AnalysisGenerator
 		public:
 			Pheromone(std::size_t n, double initial) : n_(n), values_(n * n, initial) {}
 
+			/// Pheromone on the arc (from, to).
 			double operator()(AntComponent from, AntComponent to) const { return values_[from * n_ + to]; }
+			/// Mutable access to the pheromone on the arc (from, to).
 			double& at(AntComponent from, AntComponent to) { return values_[from * n_ + to]; }
 
+			/// Multiplies every arc by @p persistence (rho of Ant System). Applied once per colony.
 			void evaporate(double persistence)
 			{
 				for (double& v : values_)
 					v *= persistence;
 			}
 
+			/// Ant Colony System local update after a move: pulls the arc towards @p initial with weight @p rate.
 			void localUpdate(AntComponent from, AntComponent to, double rate, double initial)
 			{
 				at(from, to) = (1.0 - rate) * at(from, to) + rate * initial;
 			}
 
+			/// Ant Colony System global update: pulls the arc towards @p deposit with weight @p rate. Applied to the
+			/// arcs of the best-so-far solution.
 			void globalUpdate(AntComponent from, AntComponent to, double rate, double deposit)
 			{
 				at(from, to) = (1.0 - rate) * at(from, to) + rate * deposit;
@@ -62,7 +70,11 @@ namespace AnalysisGenerator
 			return std::pow(ph(from, to), o.alpha) * std::pow(heuristicOf(problem, from, to), o.beta);
 		}
 
-		/// Transition probabilities over the candidates; uniform when all weights vanish.
+		/**
+		 * @brief Transition probabilities over the candidates, proportional to weight().
+		 * @details Uniform when the weights sum to zero or to a non-finite value.
+		 * @throws std::out_of_range if a candidate is not a valid component index.
+		 */
 		std::vector<double> transitionProbabilities(const ConstructiveProblem& problem, const Pheromone& ph,
 		                                            const AntColonyParameters& o, AntComponent from,
 		                                            const std::vector<AntComponent>& candidates)
@@ -92,6 +104,12 @@ namespace AnalysisGenerator
 			return w;
 		}
 
+		/**
+		 * @brief Chooses the next component among @p candidates.
+		 * @details In Ant Colony System, with probability q0 the candidate of maximum weight() is taken. Otherwise,
+		 *          and always in Ant System, the choice is drawn from transitionProbabilities().
+		 * @throws std::invalid_argument if @p candidates is empty.
+		 */
 		AntComponent chooseNext(const ConstructiveProblem& problem, const Pheromone& ph,
 		                        const AntColonyParameters& o, AntComponent from,
 		                        const std::vector<AntComponent>& candidates, std::mt19937_64& rng)
@@ -129,7 +147,13 @@ namespace AnalysisGenerator
 			return (std::isfinite(c) && c > 0.0) ? c : kInf;
 		}
 
-		/// One ant builds a solution move by move.
+		/**
+		 * @brief One ant builds a solution move by move.
+		 * @details Before each move, isComplete() is checked; a complete solution is evaluated and returned. Each move
+		 *          is drawn by chooseNext() from feasibleMoves(). Under Ant Colony System the arc just used receives a
+		 *          local update. The ant returns with infinite cost when no move is feasible or after maxSteps moves.
+		 *          Only complete solutions count as evaluations.
+		 */
 		Ant constructSolution(const ConstructiveProblem& problem, Pheromone& ph, const AntColonyParameters& o,
 		                      std::mt19937_64& rng, std::size_t& evaluations)
 		{
@@ -178,6 +202,13 @@ namespace AnalysisGenerator
 		options.validate();
 	}
 
+	/**
+	 * @brief Runs up to iterations colonies, or stops earlier when the evaluation budget is used.
+	 * @details Within a colony the ants are constructed in turn; the budget stops the ant loop as soon as it is used.
+	 *          Ant System then evaporates all pheromone, and every ant with a finite cost deposits depositScale / cost
+	 *          along its path. Ant Colony System deposits only along the best-so-far solution, and only once one exists.
+	 *          The update is applied even to a partial colony, then the budget is checked.
+	 */
 	AntColonyResult AntColony::run(const ConstructiveProblem& problem) const
 	{
 		options.validate();

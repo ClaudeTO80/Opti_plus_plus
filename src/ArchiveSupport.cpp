@@ -1,3 +1,7 @@
+/**
+ * @file ArchiveSupport.cpp
+ * @brief Evaluated-point records, normalisation, nearest-neighbour pruning and archive update for AMGA and VAIS.
+ */
 #include "ArchiveSupport.h"
 #include "Pareto.h"
 #include <algorithm>
@@ -9,6 +13,7 @@ namespace AnalysisGenerator::Detail
 {
 	namespace
 	{
+		/// Positive infinity: the start value of the minimum search, of the nearest-distance search, and the violation of an infeasible point.
 		const double kInf = std::numeric_limits<double>::infinity();
 	}
 
@@ -18,6 +23,7 @@ namespace AnalysisGenerator::Detail
 		p.x = std::move(x);
 		p.f = e.objectives;
 		p.fMin = Algorithm::toMinimisation(problem, e.objectives);
+		// violationOf() gives infinity for a failed evaluation. A non-finite minimisation value overrides the constraint violation.
 		p.violation = violationOf(e);
 		for (double v : p.fMin)
 			if (!std::isfinite(v))
@@ -30,6 +36,7 @@ namespace AnalysisGenerator::Detail
 		std::vector<std::vector<double>> out = rows;
 		if (rows.empty())
 			return out;
+		// The number of columns is taken from the first row; the other rows are not checked for that length.
 		const std::size_t dim = rows[0].size();
 		for (std::size_t k = 0; k < dim; ++k)
 		{
@@ -46,6 +53,11 @@ namespace AnalysisGenerator::Detail
 		return out;
 	}
 
+	// If raw.size() <= target, every index is returned. Otherwise the distances are computed in min-max normalised
+	// space, and while more than target points are alive the closest alive pair (a, b) is found and one of them is removed:
+	//   - when protectExtremes is set and exactly one of a and b holds the maximum of some column, the other one is removed;
+	//   - otherwise the point with the smaller second-nearest alive distance is removed, and b on a tie (b > a).
+	// The loop also stops when no pair is left, so target 0 leaves one point, not none.
 	std::vector<std::size_t> nearestNeighbourPrune(const std::vector<std::vector<double>>& raw,
 	                                               std::size_t target, bool protectExtremes)
 	{
@@ -147,6 +159,10 @@ namespace AnalysisGenerator::Detail
 		return kept;
 	}
 
+	// Only candidates with violation 0 are merged; archive members are taken as they are. An empty merge gives an empty result.
+	// The fronts of the merged set are taken in order. A front that fits in the remaining slots is copied whole. The first
+	// front that does not fit is reduced to the remaining slots by nearestNeighbourPrune(..., true) on its minimisation values,
+	// and no later front is used. capacity must be at least 1; the callers (Amga and Vais) check that.
 	std::vector<EvaluatedPoint> updateArchive(const std::vector<EvaluatedPoint>& archive,
 	                                          const std::vector<EvaluatedPoint>& candidates,
 	                                          std::size_t capacity)

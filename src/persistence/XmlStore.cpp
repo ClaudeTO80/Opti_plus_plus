@@ -1,3 +1,7 @@
+/**
+ * @file XmlStore.cpp
+ * @brief XML form of a Dataset: the layout, and the mapping of its fields to elements and attributes.
+ */
 // XML form of a Dataset, written and read with TK4CPP::XML (libxml2 backend).
 //
 // Layout of the document:
@@ -31,12 +35,14 @@ namespace AnalysisGenerator::Persistence
 	{
 		using TK4CPP::XML::IXmlElement;
 
+		/** @brief Appends one child element with the given tag for each value, with the text from detail::formatReal(). */
 		void appendReals(const std::shared_ptr<IXmlElement>& parent, const char* tag, const std::vector<double>& values)
 		{
 			for (double v : values)
 				parent->appendChild(tag)->setValue(detail::formatReal(v));
 		}
 
+		/** @brief Returns an attribute value. Throws if the element does not have that attribute. */
 		std::string requiredAttribute(const IXmlElement& element, const char* name)
 		{
 			auto attribute = element.attribute(name);
@@ -54,6 +60,7 @@ namespace AnalysisGenerator::Persistence
 			return out;
 		}
 
+		/** @brief Returns the only child with the given name. Throws if there is not exactly one. */
 		std::shared_ptr<IXmlElement> onlyChild(const IXmlElement& element, const char* name)
 		{
 			auto found = childrenNamed(element, name);
@@ -61,6 +68,7 @@ namespace AnalysisGenerator::Persistence
 			return found.front();
 		}
 
+		/** @brief Parses the whole text as a decimal index. Throws if it is not one. */
 		std::size_t indexValue(const std::string& text)
 		{
 			std::size_t value = 0;
@@ -70,6 +78,7 @@ namespace AnalysisGenerator::Persistence
 			return value;
 		}
 
+		/** @brief Reads the text of every child with the given name as a real. Returns an empty vector if there is none. */
 		std::vector<double> realsOf(const IXmlElement& element, const char* childName)
 		{
 			std::vector<double> out;
@@ -79,6 +88,9 @@ namespace AnalysisGenerator::Persistence
 		}
 	}
 
+	// Layout: the root has format="1". problem has constraints, one variable element per bound with lower and upper
+	// attributes, and one objective element per sense. samples, evaluations and pareto hold the elements shown above.
+	// failed is written as "1" or "0". Reals use detail::formatReal(); indices are written in decimal.
 	std::string toXml(const Dataset& data)
 	{
 		validate(data);
@@ -118,6 +130,9 @@ namespace AnalysisGenerator::Persistence
 		return doc->saveToString();
 	}
 
+	// The root must be optipp-dataset with format="1". problem, samples, evaluations and pareto must each occur
+	// exactly once. Required attributes are read with requiredAttribute(); failed must be "0" or "1". The problem
+	// part is compared with problem (requireSameProblem) before the samples are read. validate() runs at the end.
 	Dataset fromXml(const std::string& text, const Problem& problem)
 	{
 		auto doc = TK4CPP::XML::LibXml2Document::create();

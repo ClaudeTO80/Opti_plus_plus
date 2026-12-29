@@ -1,3 +1,7 @@
+/**
+ * @file ProcessPoolExecutor.cpp
+ * @brief Scheduling of job ranges over worker processes, with splitting, retries and timeouts.
+ */
 #ifdef OPTIPP_WITH_PROCESSPOOL
 #include "ProcessPoolExecutor.h"
 
@@ -34,7 +38,9 @@ namespace AnalysisGenerator
 		{
 			std::unique_ptr<TK4CPP::Process::Process> process;
 			Range range;
+			/// File that the worker writes its results to.
 			fs::path resultPath;
+			/// Time after which the worker is terminated, if it has not finished by then.
 			Clock::time_point deadline;
 		};
 
@@ -42,6 +48,7 @@ namespace AnalysisGenerator
 		struct ScratchGuard
 		{
 			fs::path path;
+			// Errors from remove_all are ignored: the scratch directory is only a temporary.
 			~ScratchGuard()
 			{
 				std::error_code ec;
@@ -49,6 +56,11 @@ namespace AnalysisGenerator
 			}
 		};
 
+		/**
+		 * @brief Creates a new, empty subdirectory of base, or of the system temporary directory when base is empty.
+		 * @details Tries up to 100 random names of the form optipp-pool-N-N. Throws if base cannot be created or
+		 *          no name can be created.
+		 */
 		fs::path createScratch(const fs::path& base)
 		{
 			fs::path root = base.empty() ? fs::temp_directory_path() : base;
@@ -67,6 +79,7 @@ namespace AnalysisGenerator
 			throw std::runtime_error("ProcessPoolExecutor: cannot create a scratch directory under " + root.string());
 		}
 
+		/** @brief Reads a whole file as text. @details Returns an empty string if the file cannot be opened; the caller treats that as an invalid result. */
 		std::string readText(const fs::path& path)
 		{
 			std::ifstream in(path, std::ios::binary);
@@ -77,6 +90,7 @@ namespace AnalysisGenerator
 			return buf.str();
 		}
 
+		/** @brief Writes a whole file, replacing it. @details Throws if the write fails; the exception propagates out of evaluate(). */
 		void writeText(const fs::path& path, const std::string& text)
 		{
 			std::ofstream out(path, std::ios::binary | std::ios::trunc);
@@ -104,9 +118,21 @@ namespace AnalysisGenerator
 		std::error_code ec;
 		if (!fs::is_regular_file(options_.workerExecutable, ec))
 			throw std::runtime_error("ProcessPoolExecutor: worker executable not found: " + options_.workerExecutable.string());
+		// Resolved to an absolute path now, when the executor is created.
 		options_.workerExecutable = fs::absolute(options_.workerExecutable);
 	}
 
+	/**
+	 * @brief Evaluates the points in worker processes. The failure rules are described in the class comment.
+	 * @details The points are cut into ranges of Options::chunkSize and queued in order. Up to Options::workers
+	 *          jobs run at once. A job writes its samples to job-N.json in a scratch directory and runs the worker
+	 *          with result-N.json as its result file. N counts the launches made by this call, so retries and
+	 *          splits get new names. The loop polls the running jobs: a finished job is read by accept(), and a job
+	 *          still running after its deadline is terminated and waited for. A job that fails goes to onFailure().
+	 *          When a pass finds no finished job, the loop sleeps for 1 ms. The scratch directory is removed when the
+	 *          call returns or throws. Each point is set once: by an accepted job, or to failedEvaluation() when its
+	 *          single-point range has used up its retries.
+	 */
 	std::vector<Evaluation> ProcessPoolExecutor::evaluate(const Problem& problem,
 	                                                      const std::vector<std::vector<double>>& xs)
 	{
@@ -152,13 +178,16 @@ namespace AnalysisGenerator
 			                                         xs.begin() + static_cast<std::ptrdiff_t>(r.end));
 			writeText(jobPath, Wire::encodeJob(problem, samples));
 
+			// The worker is started with its standard input set to StdinMode::Null.
 			TK4CPP::Process::Options popts;
 			popts.stdin_mode = TK4CPP::Process::StdinMode::Null;
 			auto process = std::make_unique<TK4CPP::Process::Process>(
 				options_.workerExecutable.string(),
 				std::vector<std::string>{ Wire::kWorkerFlag, jobPath.string(), resultPath.string() },
 				popts);
+			// Counted even when the start below fails.
 			++stats_.jobsRun;
+			// A failed start returns nullptr; the caller then passes the range to onFailure().
 			if (!process->start())
 				return nullptr;
 			return std::make_unique<Active>(Active{ std::move(process), r, resultPath,
@@ -166,6 +195,7 @@ namespace AnalysisGenerator
 		};
 
 		// Reads the results of a finished job into out. Returns false when they are missing or invalid.
+		// A job is accepted only if its exit status reports success and its result text decodes for this problem and range.
 		auto accept = [&](Active& a) -> bool
 		{
 			auto status = a.process->wait();
@@ -230,6 +260,7 @@ namespace AnalysisGenerator
 			}
 
 			if (!progressed && !active.empty())
+				// No job finished in this pass: wait 1 ms before polling again.
 				std::this_thread::sleep_for(std::chrono::milliseconds(1));
 		}
 		return out;

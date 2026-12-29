@@ -40,8 +40,8 @@ namespace AnalysisGenerator
 		/// Counters accumulated over all calls of evaluate().
 		struct Stats
 		{
-			std::size_t jobsRun = 0;       ///< Worker processes started.
-			std::size_t jobsFailed = 0;    ///< Worker processes that failed or timed out.
+			std::size_t jobsRun = 0;       ///< Worker processes launched, including launches whose start failed.
+			std::size_t jobsFailed = 0;    ///< Jobs that failed: non-zero exit, timeout, unreadable result, or a failed start.
 			std::size_t pointsFailed = 0;  ///< Points the workers could not evaluate (crash or timeout) after the retries.
 			                               ///< A point whose evaluation throws is reported by the worker as failed, and is not counted here.
 		};

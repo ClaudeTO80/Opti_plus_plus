@@ -1,6 +1,9 @@
 #pragma once
-// Internal helpers shared by the NSGA-II variants (real-coded Nsga2 and binary-coded Nsga2Binary).
-// Not part of the public interface: lives in src/ and is not installed.
+/**
+ * @file NsgaCommon.h
+ * @brief Internal helpers shared by the NSGA-II variants (real-coded Nsga2 and binary-coded Nsga2Binary).
+ * @details Not part of the public interface: lives in src/ and is not installed.
+ */
 #include <algorithm>
 #include <cstddef>
 #include <numeric>
@@ -25,7 +28,13 @@ namespace AnalysisGenerator
 			double crowding = 0.0;        ///< Crowding distance inside its front.
 		};
 
-		/// Builds a member from a decision vector and its evaluation.
+		/**
+		 * @brief Builds a member from a decision vector and its evaluation.
+		 * @param problem Problem the evaluation belongs to; its objective senses define fMin.
+		 * @param x Decision vector, moved into the member.
+		 * @param e Evaluation of @p x.
+		 * @return The member, with rank and crowding at their default values (0).
+		 */
 		inline Member makeMember(const Problem& problem, std::vector<double> x, const Evaluation& e)
 		{
 			Member m;
@@ -36,7 +45,13 @@ namespace AnalysisGenerator
 			return m;
 		}
 
-		/// Assigns rank and crowding distance to every member and returns the fronts.
+		/**
+		 * @brief Assigns rank and crowding distance to every member and returns the fronts.
+		 * @details Ranks come from constrained non-dominated sorting on fMin and violation. Crowding distance is
+		 *          computed inside each front.
+		 * @param pop Population to rank; the rank and crowding fields of its members are overwritten.
+		 * @return Fronts, best first; each front lists indices into @p pop.
+		 */
 		inline std::vector<std::vector<std::size_t>> rankAndCrowd(std::vector<Member>& pop)
 		{
 			std::vector<std::vector<double>> f;
@@ -64,10 +79,15 @@ namespace AnalysisGenerator
 
 		/**
 		 * @brief Environmental selection: keeps the best @p size members of @p pool (NSGA-II).
+		 * @details Whole fronts are taken in rank order while they fit. The last front that fits only partially
+		 *          contributes its least crowded members. The selected members are moved out of @p pool.
+		 * @param pool Ranked-on-entry candidates; ranks and crowding are recomputed here.
+		 * @param size Number of members to keep.
 		 * @param distinct When true, inside the last front that fits only partially a member whose objective
 		 *                 vector is already selected is taken only after every member with a new vector.
 		 *                 Without it, copies of one objective vector compete on crowding distance, whose value
 		 *                 for identical points depends on the order of the sort.
+		 * @return The selected members, in front order.
 		 */
 		inline std::vector<Member> selectNext(std::vector<Member>& pool, std::size_t size, bool distinct = false)
 		{

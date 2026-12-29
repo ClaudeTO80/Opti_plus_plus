@@ -85,7 +85,7 @@ namespace AnalysisGenerator
 
 		/**
 		 * @brief Evaluates a batch of decision vectors.
-		 * @details An exception thrown by the evaluation function marks that point as failed:
+		 * @details A std::exception thrown by the evaluation function marks that point as failed:
 		 *          its objectives become +infinity (in the minimisation sense) and its constraint
 		 *          becomes 1, so it is never selected as feasible.
 		 *          With threads() > 1 the points are evaluated by a thread pool that is created on the

@@ -1,3 +1,4 @@
+/** @file AnalysisParametersBlock.cpp  @brief Implementation of AnalysisParametersBlock: samples, Pareto front, correlations and dumping. */
 #include "STLHeaders.h"
 #include "AnalysisParametersBlock.h"
 
@@ -19,6 +20,10 @@ std::shared_ptr<Sample> AnalysisParametersBlock::getSampleConstraints(int i)
 	return samplesConstr_.get(i);
 }
 
+/**
+ * @brief Returns one constraint value of a sample.
+ * @details Returns the sentinel -1e30 if indSample is past the end of samplesConstr_ or indConstr is past the end of the sample values.
+ */
 double AnalysisParametersBlock::getSampleConstraint(int indSample, int indConstr)
 {
 	if (indSample >= (int)samplesConstr_.dim() ||
@@ -28,11 +33,20 @@ double AnalysisParametersBlock::getSampleConstraint(int indSample, int indConstr
 	return samplesConstr_.get(indSample)->values_[indConstr];
 }
 
+/**
+ * @brief Adds @p sample to samples_ only.
+ * @details samplesObjs_, samplesConstr_, feasibile_ and satisfied_ are not updated, so they fall out of step with samples_.
+ * Use addSample(const std::vector<double>&) to keep the sets aligned.
+ */
 bool AnalysisParametersBlock::addSample(shared_ptr<Sample> sample)
 {
 	return samples_.add(sample);
 }
 
+/**
+ * @brief Adds each sample to samples_ only (see addSample(std::shared_ptr<Sample>)).
+ * @details Always returns true.
+ */
 bool AnalysisParametersBlock::addSamples(const vector<shared_ptr<Sample>>& samples)
 {
 	for_each(samples.begin(), samples.end(), [&](const shared_ptr<Sample>& curr)
@@ -43,6 +57,10 @@ bool AnalysisParametersBlock::addSamples(const vector<shared_ptr<Sample>>& sampl
 	return true;
 }
 
+/**
+ * @brief Adds @p param to the parameter set without a duplicate-name check.
+ * @details See AnalysisParameters::addParameter(): a duplicate name is appended.
+ */
 shared_ptr<AnalysisParameter> AnalysisParametersBlock::addParameter(shared_ptr<AnalysisParameter> param)
 {
 	return params_.addParameter(param);
@@ -92,6 +110,10 @@ const vector<shared_ptr<AnalysisParameter>>& AnalysisParametersBlock::getParamet
 const vector<shared_ptr<AnalysisObjective>>& AnalysisParametersBlock::getObjectives() { return objs_.getObjectives(); }
 const vector<shared_ptr<AnalysisConstraint>>& AnalysisParametersBlock::getConstraints() { return constr_.getConstraints(); }
 
+/**
+ * @brief Sets the value of objective @p name in sample @p index.
+ * @details Returns false if no objective has that name. @p index is not checked: an index past the end of samplesObjs_ gives a null pointer, which is dereferenced.
+ */
 bool AnalysisParametersBlock::setObjective(string name, double value,int index)
 {
 	auto pos=objs_.getIndex(name);
@@ -103,6 +125,10 @@ bool AnalysisParametersBlock::setObjective(string name, double value,int index)
 	return sample->setValue(value, pos);
 }
 
+/**
+ * @brief Sets the value of constraint @p name in sample @p index.
+ * @details Returns false if no constraint has that name. @p index is not checked: an index past the end of samplesConstr_ gives a null pointer, which is dereferenced.
+ */
 bool AnalysisParametersBlock::setConstraint(string name, double value, int index)
 {
 	auto pos = constr_.getIndex(name);
@@ -114,6 +140,11 @@ bool AnalysisParametersBlock::setConstraint(string name, double value, int index
 	return sample->setValue(value, pos);
 }
 
+/**
+ * @brief Returns the value of parameter @p name in sample @p pos.
+ * @details Returns the sentinel -1e30 if the parameter does not exist, if there is no sample at @p pos, or if the parameter index
+ * is past the end of the sample values.
+ */
 const double AnalysisParametersBlock::getValue(string name,int pos)
 {
 	int index=params_.findElement(name);
@@ -133,6 +164,11 @@ const double AnalysisParametersBlock::getValue(string name,int pos)
 
 size_t AnalysisParametersBlock::getNumSamples() { return samples_.dim(); }
 
+/**
+ * @brief Adds a sample and its objective and constraint rows.
+ * @details The objective row holds the sentinel 1e30 for MIN_ objectives and -1e30 for MAX_ and TARGET_ objectives.
+ * The constraint row holds 0. Every constraint starts satisfied and the sample starts feasible.
+ */
 bool AnalysisParametersBlock::addSample(const vector<double>& value)
 { 
 	auto temp = new Sample(value);
@@ -173,6 +209,10 @@ bool AnalysisParametersBlock::addSample(const vector<double>& value)
 	return ret;
 }
 
+/**
+ * @brief Adds each row with addSample(const std::vector<double>&).
+ * @details Reserves capacity in samples_ and samplesObjs_ first. Returns the number of rows added.
+ */
 unsigned int AnalysisParametersBlock::addSamples(const vector<vector<double>>& values)
 { 
 	unsigned int num= 0;
@@ -186,6 +226,12 @@ unsigned int AnalysisParametersBlock::addSamples(const vector<vector<double>>& v
 	return num;
 }
 
+/**
+ * @brief Writes the samples to a text file.
+ * @details Returns false only if the file cannot be opened. The header row is written when @p headers is true. Each row starts with the
+ * 1-based sample index, followed by the parameter values, the objective values and the constraint values. With OPTIPP_DUMP_PARETO,
+ * evalParetoFront() is run first and only Pareto-optimal samples are written. With OPTIPP_DUMP_FEAS only feasible samples are written.
+ */
 bool AnalysisParametersBlock::dumpSamples(	const string& fileName,
 											int opts,
 											bool headers,
@@ -265,6 +311,11 @@ std::shared_ptr<AnalysisParametersBlock> AnalysisParametersBlock::create()
 	return std::shared_ptr<AnalysisParametersBlock>(new AnalysisParametersBlock());
 }
 
+/**
+ * @brief Returns a deep copy of the block.
+ * @details Parameters, objectives and constraints are cloned, and each sample is copied into a new object.
+ * satisfied_, feasibile_, paretoSols_ and corrCoeff_ are copied as they are.
+ */
 std::shared_ptr<AnalysisParametersBlock> AnalysisParametersBlock::clone()
 {
 	auto out = create();
@@ -292,6 +343,10 @@ std::shared_ptr<AnalysisParametersBlock> AnalysisParametersBlock::clone()
 	return out;
 }
 
+/**
+ * @brief Sets one entry of satisfied_.
+ * @details Does nothing if indSample or indConstr is out of range.
+ */
 void AnalysisParametersBlock::setConstraintSatisfied(int indSample, int indConstr, bool value)
 {
 	if (indSample < 0 || indSample >= (int)satisfied_.size())
@@ -303,6 +358,10 @@ void AnalysisParametersBlock::setConstraintSatisfied(int indSample, int indConst
 	satisfied_[indSample][indConstr] = value;
 }
 
+/**
+ * @brief Sets one entry of feasibile_.
+ * @details Does nothing if indSample is out of range.
+ */
 void AnalysisParametersBlock::setSampleFeasible(int indSample, bool value)
 {
 	if (indSample < 0 || indSample >= (int)feasibile_.size())
@@ -311,6 +370,12 @@ void AnalysisParametersBlock::setSampleFeasible(int indSample, bool value)
 	feasibile_[indSample] = value;
 }
 
+/**
+ * @brief Marks the Pareto-optimal feasible samples in paretoSols_.
+ * @details Only MIN_ and MAX_ objectives take part, and MAX_ values are negated so that all of them are minimised.
+ * A feasible sample is Pareto-optimal unless another feasible sample is no worse in every such objective and better in at least one.
+ * Infeasible samples are never marked. With no MIN_ or MAX_ objective, every feasible sample is marked.
+ */
 void AnalysisParametersBlock::evalParetoFront()
 {
 	// Only MIN_ and MAX_ objectives take part in dominance; TARGET_ objectives are ignored.
@@ -367,6 +432,10 @@ void AnalysisParametersBlock::evalParetoFront()
 	}
 }
 
+/**
+ * @brief Fills corrCoeff_ with the correlation of each parameter and each objective.
+ * @details Constraints are not used. Entries are -2 when there are fewer than two samples or when the correlation cannot be computed.
+ */
 void AnalysisParametersBlock::evalCorrCoeff()
 {
 	size_t nS = samples_.dim();

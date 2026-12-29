@@ -1,3 +1,6 @@
+/** @file LatinHypercube.cpp
+ *  @brief Latin hypercube design: stratum indices drawn per variable, and stratum midpoints over the parameter bounds.
+ */
 #include "STLHeaders.h"
 #include "LatinHypercube.h"
 
@@ -32,6 +35,8 @@ bool LatinHypercube::generateIndicesMatrix()
 		for (int j = 0; j < numVars; ++j)
 		{
 			vector<int>& currSubset = subsets[j];
+			// Draws come from gen_ in sample order, then variable order. Each draw takes one of the strata
+			// still unused by that variable, uniformly at random.
 			std::uniform_int_distribution<int> pick(0, locSamples - 1);
 			auto v1 = pick(gen_);
 			currSample[j] = currSubset[v1];
@@ -49,6 +54,7 @@ bool LatinHypercube::generate()
 	numSamples_ = genopts_.getOption("numSamples")->value<int>();
 
 	auto params = block_->getParameters();
+	// Only the bounds of each parameter are used; its fixed values are ignored.
 	bounds_.clear();
 	bounds_.reserve(params.size());
 
@@ -67,6 +73,7 @@ bool LatinHypercube::generate()
 		currSample.reserve(numSamples_+1);
 		double min = curr.first;
 		double max = curr.second;
+		// The bounds are split into numSamples_ equal strata. A sample takes the midpoint of its stratum.
 		double step = (max - min) / numSamples_;
 
 		for (int i = 0; i < numSamples_ + 1; ++i)
@@ -104,6 +111,7 @@ void LatinHypercube::setNumSamples(int numSamples)
 
 void LatinHypercube::dumpIndicesMatrix(ostream& os,bool headers, string separator)
 {
+	// Nothing is written for an empty matrix, header included.
 	if (matrixIndices_.empty())
 		return;
 
@@ -114,6 +122,7 @@ void LatinHypercube::dumpIndicesMatrix(ostream& os,bool headers, string separato
 	{
 		for (int j = 0; j < numVars; ++j)
 		{
+			// Labels come from genopts_.names_, which holds option names, and var_<j> past its end.
 			if (j < (int)genopts_.names_.size())
 				os << genopts_.names_[j].c_str() << separator.c_str();
 
@@ -140,6 +149,7 @@ void LatinHypercube::dumpIndicesMatrix(	const string& fileName,
 										ios_base::openmode mode,
 										string separator)
 {
+	// The file is opened, and truncated or appended as mode says, even when there is nothing to write.
 	ofstream ofs(fileName, mode);
 	dumpIndicesMatrix(ofs,headers, separator);
 	ofs.close();

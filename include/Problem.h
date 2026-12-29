@@ -77,7 +77,7 @@ namespace AnalysisGenerator
 	};
 
 	/**
-	 * @brief Total constraint violation of an evaluation (0 when feasible, +infinity when failed).
+	 * @brief Total constraint violation of a vector of constraint values (0 when all are satisfied).
 	 */
 	double totalViolation(const std::vector<double>& constraints);
 	double violationOf(const Evaluation& e);

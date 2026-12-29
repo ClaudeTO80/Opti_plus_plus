@@ -25,7 +25,7 @@ namespace AnalysisGenerator
 			bounds_.push_back(bounds);
 		}
 
-		/// Computes and returns the design matrix.
+		/// Returns a copy of matrix_. Does not call generate().
 		std::vector<std::vector<double>> getMatrix();
 		
 

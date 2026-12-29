@@ -1,3 +1,4 @@
+/** @file DesignStrategy.cpp  @brief Implementation of the design generators declared in DesignStrategy.h. */
 #include "DesignStrategy.h"
 #include "OptimalDesign.h"
 
@@ -19,9 +20,11 @@ namespace AnalysisGenerator
 {
 	namespace
 	{
+		/// Slack allowed on coded values outside [-1, 1] in toPhysical().
 		constexpr double tolerance = 1e-12;
 
-		// Explicit limit: the defining words are 64-bit masks, and the subset enumeration is 2^p.
+		/// Largest number of factors (base plus generated). The defining words are 64-bit masks, and
+		/// minWordLength() enumerates the 2^p subsets of p words.
 		constexpr std::size_t maxFactors = 20;
 
 		/// Message when @p runs exceeds the budget of @p spec, empty otherwise.
@@ -79,7 +82,12 @@ namespace AnalysisGenerator
 			return { best, count };
 		}
 
-		/// Enumerates the coded rows of the full two-level factorial on @p k factors, in standard order.
+		/**
+		 * @brief Coded rows of the full two-level factorial on @p k factors.
+		 * @details Run r (0 to 2^k - 1) sets factor j to +1 when bit j of r is set and to -1 otherwise, so factor 0
+		 *          changes fastest.
+		 * @return 2^k rows of k entries each.
+		 */
 		std::vector<std::vector<double>> factorialRows(std::size_t k)
 		{
 			std::vector<std::vector<double>> rows;
@@ -94,6 +102,7 @@ namespace AnalysisGenerator
 			return rows;
 		}
 
+		/// Appends @p centrePoints rows of k zeros (the centre of the coded space) to @p rows.
 		void appendCentre(std::vector<std::vector<double>>& rows, std::size_t k, std::size_t centrePoints)
 		{
 			for (std::size_t c = 0; c < centrePoints; ++c)
@@ -105,6 +114,7 @@ namespace AnalysisGenerator
 		 * @details For each extra factor, tries every base word of at least two letters and keeps the one that gives
 		 *          the largest resolution, breaking ties by the fewest shortest words. This is a heuristic: it does
 		 *          not search all combinations, so it can miss the best design for large p.
+		 * @return One "X=<base letters>" string per extra factor X, in letter order.
 		 */
 		std::vector<std::string> greedyGenerators(std::size_t m, std::size_t p)
 		{
@@ -143,6 +153,7 @@ namespace AnalysisGenerator
 		 * @details Each combination of p distinct base words (at least two letters each) is assigned to the extra
 		 *          factors in order. The best combination maximises the resolution, then minimises the number of
 		 *          shortest defining words. Falls back to greedyGenerators() when the search would be too large.
+		 * @throws std::invalid_argument if p > 0 and there are fewer than p candidate base words.
 		 */
 		std::vector<std::string> bestGenerators(std::size_t m, std::size_t p)
 		{
@@ -200,6 +211,7 @@ namespace AnalysisGenerator
 			return out;
 		}
 
+		/// Describes the resolution @p res in words. 0 means no defining word, that is a full factorial.
 		std::string resolutionReason(std::size_t res)
 		{
 			if (res == 0)
@@ -220,6 +232,7 @@ namespace AnalysisGenerator
 			return {};
 		}
 
+		/// Trial division up to sqrt(n). Returns false for n < 2.
 		bool isPrime(std::size_t n)
 		{
 			if (n < 2)
@@ -234,6 +247,8 @@ namespace AnalysisGenerator
 		 * @brief Paley I conference matrix of order q+1, for a prime q with q = 1 (mod 4).
 		 * @details C = [[0, 1'], [1, Q]], where Q is the Jacobsthal matrix Q_ab = chi(b - a) and chi is the quadratic
 		 *          character mod q. C is symmetric, has a zero diagonal, +-1 elsewhere, and C'C = q I.
+		 * @param q Prime with q = 1 (mod 4). The caller checks this, see DefinitiveScreening::supports().
+		 * @return The conference matrix C of order q+1.
 		 */
 		std::vector<std::vector<double>> paleyConference(std::size_t q)
 		{
@@ -262,6 +277,7 @@ namespace AnalysisGenerator
 			const char* generator;
 		};
 
+		/// Generators of the Plackett-Burman designs with N = 8, 12, 20 and 24 runs.
 		constexpr PlackettBurmanRow plackettBurmanTable[] = {
 			{ 8, "+++-+--" },
 			{ 12, "++-+++---+-" },
@@ -278,6 +294,10 @@ namespace AnalysisGenerator
 		return build(spec);
 	}
 
+	/**
+	 * @details Generator i (for the factor letter 'A' + baseFactors + i) is stored as one defining word: the bit of
+	 *          that factor together with the bits of its base letters. The masks drive build() and resolution().
+	 */
 	FractionalFactorial::FractionalFactorial(std::size_t baseFactors, std::vector<std::string> generators)
 		: baseFactors_(baseFactors), generators_(generators)
 	{
@@ -332,6 +352,11 @@ namespace AnalysisGenerator
 		return budgetMessage((std::size_t(1) << baseFactors_) + spec.centrePoints, spec);
 	}
 
+	/**
+	 * @details The first baseFactors columns are the full factorial in the same order as factorialRows(). Each generated
+	 *          column is the product of the base columns in its defining word. resolution is the length of the shortest
+	 *          defining word. Centre points are appended last.
+	 */
 	DesignMatrix FractionalFactorial::build(const DesignSpec& spec) const
 	{
 		const std::size_t m = baseFactors_;
@@ -360,6 +385,7 @@ namespace AnalysisGenerator
 		return d;
 	}
 
+	/// The cube is a full 2^k factorial, so it includes the corners: rejected when extremeCornersAllowed is false.
 	std::string CentralCompositeFaced::incompatibility(const DesignSpec& spec) const
 	{
 		if (auto msg = continuousOnly(spec); !msg.empty())
@@ -372,6 +398,7 @@ namespace AnalysisGenerator
 		return budgetMessage((std::size_t(1) << k) + 2 * k + spec.centrePoints, spec);
 	}
 
+	/// Rows: the 2^k cube corners, then the 2k axial points (factor i at -1 and at +1, the others 0), then the centre points.
 	DesignMatrix CentralCompositeFaced::build(const DesignSpec& spec) const
 	{
 		const std::size_t k = spec.numFactors();
@@ -399,6 +426,7 @@ namespace AnalysisGenerator
 		return budgetMessage(2 * k * (k - 1) + spec.centrePoints, spec);
 	}
 
+	/// Rows: for every pair of factors (i < j), the four (+-1, +-1) combinations of those two, the others at 0; then the centre points.
 	DesignMatrix BoxBehnken::build(const DesignSpec& spec) const
 	{
 		const std::size_t k = spec.numFactors();
@@ -443,6 +471,7 @@ namespace AnalysisGenerator
 		return budgetMessage(runs + spec.centrePoints, spec);
 	}
 
+	/// Rows: for r = 0 to N-2, the first k entries of the r-th cyclic shift of the generator; then an all-minus run; then the centre points. The resolution is 3.
 	DesignMatrix PlackettBurman::build(const DesignSpec& spec) const
 	{
 		const std::size_t k = spec.numFactors();
@@ -497,7 +526,7 @@ namespace AnalysisGenerator
 
 		DesignMatrix d;
 		d.coded.reserve(2 * k + 1 + spec.centrePoints);
-		// Rows: C, its foldover -C, and the centre run. Zeros are written as +0.0, not -0.0.
+		// Rows: C, its foldover -C, then 1 + spec.centrePoints centre rows. Zeros are written as +0.0, not -0.0.
 		for (const auto& row : C)
 			d.coded.push_back(row);
 		for (const auto& row : C)
@@ -578,9 +607,15 @@ namespace AnalysisGenerator
 		return budgetMessage(runs_ + spec.centrePoints, spec);
 	}
 
+	/**
+	 * @details Runs restarts_ independent starts. Each start is a random Latin hypercube, improved by up to
+	 *          swapsPerStart random swaps inside one column. A draw with equal rows is skipped. The start with the best
+	 *          score is kept, and the centre points are appended. The score is the minimum distance (Criterion::MaxMin)
+	 *          or minus phi_p (Criterion::PhiP).
+	 */
 	DesignMatrix MaximinLatinHypercube::build(const DesignSpec& spec) const
 	{
-		// Local search budget per start: swap attempts. Each swap is kept only if it does not reduce the minimum distance.
+		// Local search budget per start: swap attempts. Each swap is kept only if it does not reduce the score.
 		constexpr std::size_t swapsPerStart = 200;
 
 		const std::size_t k = spec.numFactors();
@@ -660,6 +695,7 @@ namespace AnalysisGenerator
 		return budgetMessage(runs_ + spec.centrePoints, spec);
 	}
 
+	/// Rows: runs_ Sobol points of [0, 1)^k mapped to [-1, 1)^k, then the centre points. One point more is generated and its first point is discarded.
 	DesignMatrix SobolSequence::build(const DesignSpec& spec) const
 	{
 		const std::size_t k = spec.numFactors();
@@ -741,6 +777,7 @@ namespace AnalysisGenerator
 		return budgetMessage(runs() + spec.centrePoints, spec);
 	}
 
+	/// Rows of the array selected at construction, coded as described in the class, then the centre points. L8 and L12 set resolution to 3; L9 leaves it at 0.
 	DesignMatrix TaguchiArray::build(const DesignSpec& spec) const
 	{
 		const std::size_t k = spec.numFactors();
@@ -843,6 +880,7 @@ namespace AnalysisGenerator
 		return budgetMessage((std::size_t(1) << factors_) + spec.centrePoints, spec);
 	}
 
+	/// Rows: the 2^k factorial, each with the block index given by its block words. The centre points follow, assigned to the blocks round-robin (group = c mod blocks()).
 	DesignMatrix BlockedFactorial::build(const DesignSpec& spec) const
 	{
 		const std::size_t k = factors_;
@@ -900,6 +938,7 @@ namespace AnalysisGenerator
 		return budgetMessage(std::size_t(1) << k, spec);
 	}
 
+	/// Whole plots are the 2^h hard-factor rows in a random order drawn from seed_. Inside each whole plot the 2^e easy-factor rows follow in their own random order. group holds the whole-plot index of each run.
 	DesignMatrix SplitPlotFactorial::build(const DesignSpec& /*spec*/) const
 	{
 		const std::size_t h = hardFactors_;
@@ -952,6 +991,7 @@ namespace AnalysisGenerator
 			for (std::size_t j = 0; j < k; ++j)
 			{
 				const double c = row[j];
+				// Coded values within the tolerance of [-1, 1] are accepted; the code below maps them onto the bounds.
 				if (!(c >= -1.0 - tolerance && c <= 1.0 + tolerance))
 					throw std::invalid_argument("toPhysical: coded value " + std::to_string(c) + " lies outside [-1, 1]");
 				const double lb = bounds[j].first;
@@ -985,14 +1025,15 @@ namespace AnalysisGenerator
 
 		if (spec.goal == Goal::Screening || spec.goal == Goal::Linear)
 		{
-			// Largest 2^m that fits the budget: the fewest generators, hence the best resolution.
+			// Largest 2^m that fits the budget, so p = k - m is as small as the budget allows. The generator search then maximises the resolution.
 			std::size_t m = k;
 			if (spec.maxRuns != 0)
 				while (m > 0 && (std::size_t(1) << m) + spec.centrePoints > spec.maxRuns)
 					--m;
 			const std::size_t p = k - m;
 			if (m == 0 || (p > 0 && m < 2))
-				return out;  // No fractional design fits the budget.
+				// No fractional design: the budget is too small, or m < 2 with p > 0 (a generator needs two base letters).
+				return out;
 
 			auto gens = bestGenerators(m, p);
 			auto strategy = std::make_shared<FractionalFactorial>(m, gens);
@@ -1001,7 +1042,7 @@ namespace AnalysisGenerator
 		}
 		else
 		{
-			// Quadratic: CCF is the usual choice; Box-Behnken avoids the corners.
+			// Quadratic: both candidates are tried. Box-Behnken has no run with all factors at a bound. add() drops any strategy incompatible with spec.
 			add(std::make_shared<CentralCompositeFaced>(),
 			    "central composite (face-centred): estimates curvature, includes the corners");
 			add(std::make_shared<BoxBehnken>(),

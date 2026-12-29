@@ -19,7 +19,8 @@ namespace AnalysisGenerator
 	 * @brief Parameters of the Stochastic Design Improvement technique.
 	 * @details The search moves a cloud of samples towards a target vector of objective values. Each iteration
 	 *          draws batchSize normal perturbations around the current centre and moves the centre to the
-	 *          feasible sample closest to the target. The per-variable step is adapted with the 1/5 rule.
+	 *          feasible sample closest to the target. One step, a fraction of each variable's range, is
+	 *          adapted with the 1/5 rule.
 	 * @since 0.1.0.0
 	 */
 	class SdiParameters : public TechniqueParameters
@@ -57,9 +58,9 @@ namespace AnalysisGenerator
 	 *          3. Centre: the feasible successful point closest to the target. When no point is feasible,
 	 *             the successful point with the smallest total violation.
 	 *          4. For each iteration: batchSize normal perturbations of the centre, clipped to the bounds,
-	 *             evaluated as one batch. The centre moves to the feasible point closest to the target when
-	 *             it improves the distance. The step of each variable is multiplied by 1.15 when more than
-	 *             25% of the batch improves and by 0.80 when less than 15% does (1/5 rule).
+	 *             evaluated as one batch. The centre moves to the best successful sample of the batch under
+	 *             the ordering of step 3, when that sample is better than the centre. The step is multiplied
+	 *             by 1.15 when more than 25% of the batch improves and by 0.80 when less than 15% does (1/5 rule).
 	 *          5. The search stops after iterations iterations, or early when stagnantBatchesToStop
 	 *             consecutive batches have an improving-feasible fraction below stagnationThreshold.
 	 *          SDI is a local, regional improvement method: it does not guarantee a global optimum on
@@ -85,7 +86,7 @@ namespace AnalysisGenerator
 
 		/**
 		 * @brief Spearman rank correlation between every decision variable and every objective.
-		 * @details Built from the points of @p result that are not failed and have finite objectives. Entry
+		 * @details Built from the points of @p result whose objectives are all finite. Entry
 		 *          (i, j) is the correlation of variable i with objective j; NaN where it is undefined
 		 *          (a constant variable or objective).
 		 * @return Matrix as a vector of rows: numVariables rows of numObjectives entries.

@@ -110,7 +110,7 @@ namespace AnalysisGenerator
 		const std::shared_ptr <GeneratorOption>& addOption(std::string name, float value);
 		/// True when an option named @p name exists.
 		bool hasOption(std::string name);
-		/// Returns the option named @p name, or null if it does not exist.
+		/// Returns the option named @p name. Throws Optipp_MissingOptionException if it does not exist.
 		const std::shared_ptr <GeneratorOption>& getOption(std::string name);
 		/// Sets the value of an existing option. Returns false if there is no option named @p name.
 		bool setOption(std::string name, std::string value)

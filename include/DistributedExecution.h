@@ -9,7 +9,7 @@ namespace AnalysisGenerator
 	/**
 	 * @brief Exchange format between the coordinator and the worker programs.
 	 * @details Job and result files are JSON documents with a fixed schema (see the encode functions).
-	 *          Every double is written with the shortest decimal that reads back to the same value, so a
+	 *          Every finite double is written with 17 significant digits, which reads back to the same value, so a
 	 *          point evaluated in a worker gives exactly the bits it would give in-process. The non-finite
 	 *          values, which JSON cannot express as numbers, are written as the strings "nan", "inf" and "-inf".
 	 */

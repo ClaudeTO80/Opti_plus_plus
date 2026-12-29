@@ -1,3 +1,7 @@
+/**
+ * @file DistributedExecution.cpp
+ * @brief Wire format of the jobs and results exchanged with worker processes, and the worker entry point.
+ */
 #include "DistributedExecution.h"
 
 #include <charconv>
@@ -17,6 +21,12 @@ namespace AnalysisGenerator
 	{
 		// ---------------------------------------------------------------- writing
 
+		/**
+		 * @brief Appends one double in the wire form.
+		 * @details Written with 17 significant digits. This is not the shortest form, but it reads back to the
+		 *          same double. Negative zero is written as "-0". Non-finite values are appended as the quoted
+		 *          strings "nan", "inf" and "-inf".
+		 */
 		void appendNumber(std::string& out, double v)
 		{
 			if (std::isnan(v))
@@ -34,6 +44,7 @@ namespace AnalysisGenerator
 			out.append(buf, res.ptr);
 		}
 
+		/** @brief Appends a JSON array of doubles, each written by appendNumber(). */
 		void appendNumberArray(std::string& out, const std::vector<double>& v)
 		{
 			out += '[';
@@ -48,7 +59,7 @@ namespace AnalysisGenerator
 
 		// ---------------------------------------------------------------- reading
 
-		/// Minimal JSON document model: enough for the wire schema (no unicode escapes beyond ASCII).
+		/// Minimal JSON document model: enough for the wire schema. Unicode escape sequences are rejected by JsonParser.
 		struct Json
 		{
 			enum class Type { Null, Bool, Number, String, Array, Object };
@@ -61,6 +72,10 @@ namespace AnalysisGenerator
 			std::vector<Json> values;       ///< Object values, parallel to keys.
 		};
 
+		/**
+		 * @brief Recursive-descent parser for the wire schema.
+		 * @details Values nested more than 32 levels deep are rejected. Errors throw std::runtime_error with the offset.
+		 */
 		class JsonParser
 		{
 		public:
@@ -87,6 +102,7 @@ namespace AnalysisGenerator
 					++pos_;
 			}
 
+			/// Skips white space, then returns the next character without consuming it. Throws at end of input.
 			char peek()
 			{
 				skipWs();
@@ -102,6 +118,7 @@ namespace AnalysisGenerator
 				++pos_;
 			}
 
+			/// Reads one value. The first character selects an object, an array, a string or a literal; anything else is read as a number.
 			Json parseValue(int depth)
 			{
 				if (depth > 32)
@@ -123,6 +140,7 @@ namespace AnalysisGenerator
 				return parseNumber();
 			}
 
+			/// Reads the members in document order. A repeated key is kept; field() returns the first occurrence.
 			Json parseObject(int depth)
 			{
 				Json j;
@@ -174,6 +192,7 @@ namespace AnalysisGenerator
 				return j;
 			}
 
+			/// Reads a string. Only the escapes for quote, backslash, slash, n, t, r, b and f are accepted; any other escape, including unicode escapes, throws.
 			std::string parseString()
 			{
 				expect('"');
@@ -208,6 +227,7 @@ namespace AnalysisGenerator
 				}
 			}
 
+			/// Reads true, false or null. A null is returned as a value of type Null.
 			Json parseLiteral()
 			{
 				Json j;
@@ -237,6 +257,8 @@ namespace AnalysisGenerator
 				return j;
 			}
 
+			/// Reads a number with std::from_chars. The first character must be '-' or a digit, so "nan" and "inf" are not numbers.
+			/// A bare "-inf" or "-nan" is still read as a number, because from_chars accepts those spellings.
 			Json parseNumber()
 			{
 				char c = s_[pos_];  // peek() guarantees pos_ < size
@@ -259,6 +281,7 @@ namespace AnalysisGenerator
 			std::size_t pos_ = 0;
 		};
 
+		/** @brief Returns the value of a member. @details Throws if obj is not an object or has no member with that key. */
 		const Json& field(const Json& obj, std::string_view key)
 		{
 			if (obj.type != Json::Type::Object)
@@ -269,6 +292,7 @@ namespace AnalysisGenerator
 			throw std::runtime_error("optipp wire: missing field '" + std::string(key) + "'");
 		}
 
+		/** @brief Returns the items of an array. Throws if j is not an array. */
 		const std::vector<Json>& arrayOf(const Json& j)
 		{
 			if (j.type != Json::Type::Array)
@@ -276,6 +300,7 @@ namespace AnalysisGenerator
 			return j.items;
 		}
 
+		/** @brief Returns a number, or one of the strings "nan", "inf" and "-inf" that encode non-finite values. Throws for any other value. */
 		double numberOf(const Json& j)
 		{
 			if (j.type == Json::Type::Number)
@@ -292,6 +317,7 @@ namespace AnalysisGenerator
 			throw std::runtime_error("optipp wire: expected a number");
 		}
 
+		/** @brief Reads an array of numbers, each one read by numberOf(). */
 		std::vector<double> numberArray(const Json& j)
 		{
 			std::vector<double> out;
@@ -300,6 +326,7 @@ namespace AnalysisGenerator
 			return out;
 		}
 
+		/** @brief Checks that the document has the given format tag and version 1. Throws otherwise. */
 		void requireFormat(const Json& doc, std::string_view format)
 		{
 			if (field(doc, "format").str != format)
@@ -308,6 +335,7 @@ namespace AnalysisGenerator
 				throw std::runtime_error("optipp wire: unsupported version");
 		}
 
+		/** @brief Reads a whole file in binary mode. Throws if it cannot be opened. */
 		std::string readFile(const std::filesystem::path& path)
 		{
 			std::ifstream in(path, std::ios::binary);
@@ -318,6 +346,7 @@ namespace AnalysisGenerator
 			return buf.str();
 		}
 
+		/** @brief Writes a whole file, replacing it. Throws if it cannot be opened or the write fails. */
 		void writeFile(const std::filesystem::path& path, const std::string& text)
 		{
 			std::ofstream out(path, std::ios::binary | std::ios::trunc);
@@ -332,6 +361,11 @@ namespace AnalysisGenerator
 
 	namespace Wire
 	{
+		// Job layout, keys in this order:
+		//   {"format":"optipp-job","version":1,"numVariables":n,"numObjectives":m,"numConstraints":c,
+		//    "bounds":[[lo,hi],...],"senses":["min" or "max",...],"samples":[[x0,...],...]}
+		// The senses are "min" and "max" here, not the "minimize" and "maximize" names of the persistence format.
+		// A sample whose length differs from numVariables() makes the function throw, and no text is returned.
 		std::string encodeJob(const Problem& problem, const std::vector<std::vector<double>>& samples)
 		{
 			std::string out = "{\"format\":\"optipp-job\",\"version\":1";
@@ -366,6 +400,8 @@ namespace AnalysisGenerator
 			return out;
 		}
 
+		// Checks the dimensions, then the bounds and the senses against problem, then the length of every sample.
+		// Bounds are compared with ==, so a NaN bound never matches. Each sense name must match the problem's sense.
 		std::vector<std::vector<double>> decodeJob(const std::string& text, const Problem& problem)
 		{
 			Json doc = JsonParser(text).parseDocument();
@@ -407,6 +443,10 @@ namespace AnalysisGenerator
 			return samples;
 		}
 
+		// Results layout, keys in this order:
+		//   {"format":"optipp-results","version":1,"count":k,"results":[{"failed":true|false,
+		//    "objectives":[...],"constraints":[...]},...]}
+		// There is one entry per sample, in sample order.
 		std::string encodeResults(const std::vector<Evaluation>& evaluations)
 		{
 			std::string out = "{\"format\":\"optipp-results\",\"version\":1";
@@ -429,6 +469,8 @@ namespace AnalysisGenerator
 			return out;
 		}
 
+		// The count field and the length of the results array must both equal expectedCount. Each entry must have
+		// as many objectives as problem.numObjectives() and as many constraints as problem.numConstraints().
 		std::vector<Evaluation> decodeResults(const std::string& text, const Problem& problem, std::size_t expectedCount)
 		{
 			Json doc = JsonParser(text).parseDocument();
@@ -459,6 +501,10 @@ namespace AnalysisGenerator
 		}
 	}
 
+	// argv must be exactly program, flag, job path and result path. Otherwise -1 is returned and the caller goes on.
+	// Each point goes through evaluateOrFail(), so a throwing or NaN point is written as failed and does not stop the job.
+	// The result file is written once, after all points are evaluated. A std::exception while decoding or writing
+	// prints its message to std::cerr and returns 3. Exceptions that are not std::exception are not caught here.
 	int runWorkerIfRequested(int argc, char* argv[], const Problem& problem)
 	{
 		if (argc != 4 || std::string_view(argv[1]) != Wire::kWorkerFlag)

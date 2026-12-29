@@ -73,8 +73,9 @@ namespace AnalysisGenerator
 
 	/**
 	 * @brief One-shot exploration of the design space with a sampling plan (DOE).
-	 * @details Builds the design with the existing generators (FullFactorial, LatinHypercube),
-	 *          evaluates every point and reports the Pareto front of the design.
+	 * @details Builds the design with the FullFactorial or LatinHypercube generator, by uniform random
+	 *          draws for RandomSampling, or with the design strategy when one is set. Evaluates every
+	 *          point and reports the Pareto front of the design.
 	 */
 	class Explorer : public Algorithm
 	{

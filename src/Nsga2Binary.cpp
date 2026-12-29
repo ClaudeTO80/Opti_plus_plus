@@ -1,3 +1,4 @@
+/** @file Nsga2Binary.cpp  @brief Binary-coded NSGA-II: Nsga2Binary::execute and parameter validation for bit strings. */
 #include "Nsga2Binary.h"
 #include "NsgaCommon.h"
 #include <random>
@@ -5,6 +6,10 @@
 
 namespace AnalysisGenerator
 {
+	/**
+	 * @brief Calls validate(), then rejects a problem without decision variables.
+	 * @throws std::invalid_argument from validate(), or if @p problem has no decision variables.
+	 */
 	void BinaryNsga2Parameters::validateFor(const Problem& problem) const
 	{
 		validate();
@@ -68,6 +73,7 @@ namespace AnalysisGenerator
 			for (std::size_t i = 0; i < N; ++i)
 				pool.push_back(makeMember(problem, std::move(children[i]), childEvals[i]));
 
+			// distinctSurvivors: see BinaryNsga2Parameters; false gives the plain NSGA-II selection.
 			population = selectNext(pool, N, options.distinctSurvivors);
 		}
 
