@@ -1,3 +1,7 @@
+/**
+ * @file Dataset.cpp
+ * @brief Problem description, validation, Pareto front and the text codec of Dataset.
+ */
 #include "Persistence.h"
 #include "Codec.h"
 #include "Algorithm.h"
@@ -100,6 +104,7 @@ namespace AnalysisGenerator::Persistence
 			if (std::isinf(value))
 				return value > 0 ? "inf" : "-inf";
 
+			// to_chars without a precision gives the shortest form that reads back to the same value.
 			char buffer[64];
 			auto [end, ec] = std::to_chars(buffer, buffer + sizeof(buffer), value);
 			if (ec != std::errc())
@@ -109,6 +114,7 @@ namespace AnalysisGenerator::Persistence
 
 		double parseReal(std::string_view text)
 		{
+			// The three non-finite spellings are matched first. Otherwise from_chars reads the text, and all of it must be used.
 			if (text == "nan")
 				return std::numeric_limits<double>::quiet_NaN();
 			if (text == "inf")

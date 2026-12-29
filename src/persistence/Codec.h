@@ -1,3 +1,7 @@
+/**
+ * @file Codec.h
+ * @brief Text codecs shared by the JSON and XML stores: reals, senses and whole-file I/O.
+ */
 #pragma once
 #include "Persistence.h"
 #include <string>
@@ -13,7 +17,9 @@ namespace AnalysisGenerator::Persistence::detail
 
 	/**
 	 * @brief Inverse of formatReal().
-	 * @throws std::runtime_error if @p text is not a number in that form.
+	 * @details Besides the forms above, any spelling that std::from_chars accepts is read, for example "NaN",
+	 *          "INF" or "infinity".
+	 * @throws std::runtime_error if @p text is not a number in one of those forms.
 	 */
 	double parseReal(std::string_view text);
 

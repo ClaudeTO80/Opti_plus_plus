@@ -1,9 +1,10 @@
 # Opti++ — TODO
 
-Aggiornato al 2026-12-26. Voci chiuse con ✅ e criterio verificato. Flusso di default: branch dedicato, PR, merge su `master` se la verifica passa.
+Aggiornato al 2026-12-29. Voci chiuse con ✅ e criterio verificato. Flusso di default: branch dedicato, PR, merge su `master` se la verifica passa.
 
 ## Stato dei merge
 
+- `docs/doxygen-src-comments` → `master`: commenti Doxygen dei sorgenti in `src/` e negli header, correzioni di frasi non corrispondenti al codice (voce 140).
 - `feat/sdi` → `master` (PR #34, `2f903a2`): `Sdi` (Stochastic Design Improvement), mappe di sensibilità Spearman e PRCC, sottomodulo `3rdParty/Numina` (`08fbcbb`, PR #6 di Numina).
 - PR #2 → `master` (`1b3695f`): build ripristinata, esecuzione parallela opzionale (TK4CPP::Thread).
 - PR #3 → `master` (`a7796a7`): classe base `Algorithm`, `Explorer`, `Nsga2`, `RobustDesignAlgorithm`, sottomoduli in `3rdParty/`, fix del Latin Hypercube e del Full Factorial.
@@ -170,8 +171,24 @@ Numina fornisce le primitive senza Eigen (`numina/linalg/small_dense.hpp`, `numi
 135. ☐ **Verifica Monte Carlo della nota.** Campione completo attorno al risultato, CoV e distanza di Kolmogorov–Smirnov dalla normale (`stats::RobustnessVerifica` nel piano).
 136. ☐ **Variable freezing.** Esclusione temporanea delle variabili con |ρ| o |PRCC| sotto soglia, con riscalatura di σ in funzione di d_eff.
 137. ☐ **Benchmark multimodali e confronto con CMA-ES / RSM.** La nota attribuisce a SDI un ruolo locale; va misurato su più seed e su Rastrigin, non solo su un seed.
-138. ☐ **Doxygen del modulo `Sdi`.** Non generato in questo ambiente.
+138. ✅ **Doxygen del modulo `Sdi`.** Doxygen 1.9.8 è installato in questo ambiente e la configurazione pubblica di `doc/Doxyfile` termina con 0 warning. I commenti di `include/Sdi.h` e `src/Sdi.cpp` sono stati aggiornati (voce 140). Non verificato: HTML dei `.cpp`, perché `src/` non è nell'input di Doxygen.
 139. ☐ **Jacobi a grandi dimensioni.** `jacobi_eigen` costa O(d³) per sweep (0.30 s a n = 200, non misurato oltre). Valutare tridiagonalizzazione + QR implicita se serve d ≥ 500.
+
+## Fase 12 — Documentazione Doxygen dei sorgenti (`docs/doxygen-src-comments`)
+
+140. ✅ **Commenti Doxygen in `src/` e negli header.** Aggiunti blocchi `@file`, `@brief`, `@details`, `@param`, `@return` e `@throws` nei 39 file di `src/` e negli header di `include/` che ne avevano bisogno; corrette 25 frasi che non corrispondevano al codice (esempi: `getMatrix` restituisce una copia, `getOption` lancia invece di restituire null, la regola di scambio di `Sdi`, la sostituzione `{{x<i>}}` letta come tag HTML). Verificato: un controllo automatico confronta il codice di `HEAD` con il working tree dopo aver tolto commenti e righe vuote, indentazione compresa: 55 file con codice identico. Build Doxygen della configurazione pubblica con 0 warning (Doxygen 1.9.8). Non verificato: compilazione, perché il sottomodulo `3rdParty/TK4CPP` è vuoto nel clone e CMake non si configura. `src/` non è nell'input del `Doxyfile`, quindi i commenti dei `.cpp` non compaiono nella HTML generata.
+141. ⬜ **Possibili bug letti dal codice, da riprodurre.** Non corretti in questo passaggio, che è solo documentale. Ognuno va riprodotto con un test prima di essere toccato.
+   - `Model::run` (adattatore legacy): un campione la cui funzione obiettivo restituisce false resta ammissibile, con i vincoli non valutati.
+   - `FullFactorial`: un livello pari a zero divide per zero; un numero di livelli maggiore dei valori di un parametro fisso indicizza oltre i limiti.
+   - `LatinHypercube`: un `numSamples` negativo non è controllato.
+   - `AnalysisConstraints`: un vincolo con lb > ub diventa silenziosamente [0, 0].
+   - `addSample` e `addSamples` nella forma con `shared_ptr` riempiono solo `samples_`: `dumpSamples` e `evalCorrCoeff` leggono insiemi vuoti.
+   - `setObjective` e `setConstraint` dereferenziano null per un indice oltre la fine.
+   - `Stringify` è nel namespace globale: la chiamata `AnalysisGenerator::Utils::Stringify` non linka.
+   - I creatori di array perdono `dim`, quindi `isArray()` è falso.
+   - Il parser JSON accetta `-inf` e `-nan` come numeri; `decodeJob` confronta i bound con `==`, quindi un bound NaN non combacia mai.
+   - `Vais`: la popolazione iniziale non è filtrata per fattibilità, quindi un genitore può essere non ammissibile alla prima generazione.
+   - `updateArchive` con capacità 0 non è protetto nel codice; i chiamanti validano una capacità di almeno 1.
 
 ## Note aperte
 

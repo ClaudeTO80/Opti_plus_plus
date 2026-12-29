@@ -1,3 +1,4 @@
+/** @file Problem.cpp  @brief Problem construction, evaluation wrappers and constraint violation. */
 #include "Problem.h"
 #include <cmath>
 #include <limits>
@@ -6,6 +7,12 @@
 
 namespace AnalysisGenerator
 {
+	/**
+	 * @brief Validates the definition and builds the per-variable bounds.
+	 * @details Checks, in this order: at least one variable, at least one objective, a non-empty evaluation function, and first <= second
+	 * for every variable. A NaN limit fails the last check. Throws std::invalid_argument on the first failure. numConstraints is not checked.
+	 * variableBounds_ is built only after all checks pass.
+	 */
 	Problem::Problem(std::vector<std::pair<double, double>> bounds,
 	                 std::vector<Sense> senses,
 	                 std::size_t numConstraints,
@@ -40,6 +47,11 @@ namespace AnalysisGenerator
 		return true;
 	}
 
+	/**
+	 * @brief Calls the evaluation function and checks the shape of its result.
+	 * @details Throws std::invalid_argument before the call if x has the wrong size. After the call, throws std::logic_error if the number
+	 * of objectives or constraints differs from the definition. Exceptions thrown by the function are not caught.
+	 */
 	Evaluation Problem::evaluate(const std::vector<double>& x) const
 	{
 		if (x.size() != bounds_.size())
@@ -66,6 +78,10 @@ namespace AnalysisGenerator
 		return e;
 	}
 
+	/**
+	 * @brief Evaluates x, turning every error into a failed evaluation.
+	 * @details Only objectives are checked for NaN. A NaN constraint is left in place and counted by totalViolation().
+	 */
 	Evaluation evaluateOrFail(const Problem& problem, const std::vector<double>& x)
 	{
 		try
@@ -82,6 +98,10 @@ namespace AnalysisGenerator
 		}
 	}
 
+	/**
+	 * @brief Total constraint violation of an evaluation.
+	 * @details Returns +infinity if e.failed is set, otherwise totalViolation() of e.constraints.
+	 */
 	double violationOf(const Evaluation& e)
 	{
 		if (e.failed)

@@ -66,7 +66,7 @@ cd doc
 doxygen Doxyfile
 ```
 
-Or, after configuring with `-DOPTIPP_BUILD_DOCS=ON`, run `cmake --build build --target optipp_docs`. The configuration documents only the public interface (`EXTRACT_ALL = NO`) and warns about undocumented symbols. Verified with Doxygen 1.9.8: zero warnings. The optional features (`OPTIPP_WITH_*`) are predefined, so their classes are documented too. Graphs require Graphviz `dot` on the `PATH`. A hosted copy is available [here](https://claudeto80.github.io/Opti_plus_plus/docs/html/index.html).
+Or, after configuring with `-DOPTIPP_BUILD_DOCS=ON`, run `cmake --build build --target optipp_docs`. The configuration documents only the public interface (`EXTRACT_ALL = NO`) and warns about undocumented symbols. Verified with Doxygen 1.9.8: zero warnings. The implementation files in `src/` also carry Doxygen comments, but `src/` is not in the Doxygen input, so those comments do not appear in the generated HTML. The optional features (`OPTIPP_WITH_*`) are predefined, so their classes are documented too. Graphs require Graphviz `dot` on the `PATH`. A hosted copy is available [here](https://claudeto80.github.io/Opti_plus_plus/docs/html/index.html).
 
 ## Status and roadmap
 Verification results and the open items are in [doc/status/README.md](doc/status/README.md) and [doc/status/TODO.md](doc/status/TODO.md).

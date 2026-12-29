@@ -1,3 +1,7 @@
+/**
+ * @file CorrelatedSampling.cpp
+ * @brief Iman-Conover rank reordering and uncorrelated Latin hypercube (ULHS) of sample points.
+ */
 #include "CorrelatedSampling.h"
 
 #include <algorithm>
@@ -24,6 +28,7 @@ namespace AnalysisGenerator
 		/// Tolerance on the distance of the diagonal of the target correlation matrix from one.
 		constexpr double kDiagonalTolerance = 1e-9;
 
+		/** @brief Copies a square vector-of-rows matrix into a numina small matrix of the same size. */
 		Matrix toMatrix(const std::vector<std::vector<double>>& rows)
 		{
 			const std::size_t n = rows.size();
@@ -34,6 +39,7 @@ namespace AnalysisGenerator
 			return m;
 		}
 
+		/** @brief Identity matrix of order @p n as a vector of rows. */
 		std::vector<std::vector<double>> identity(std::size_t n)
 		{
 			std::vector<std::vector<double>> id(n, std::vector<double>(n, 0.0));
@@ -98,6 +104,7 @@ namespace AnalysisGenerator
 		{
 			for (std::size_t i = 0; i < n; ++i)
 				column[i] = sample[i][j];
+			// Each average rank is divided by n + 1 before the normal quantile is taken.
 			const auto ranks = numina::statistics::average_ranks(std::span<const double>(column));
 			if (!ranks)
 				throw std::invalid_argument("correlated sampling: ranks could not be computed");

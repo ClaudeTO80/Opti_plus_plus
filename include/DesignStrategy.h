@@ -204,7 +204,8 @@ namespace AnalysisGenerator
 	 * @brief Latin hypercube with a fixed number of runs, chosen to maximise the minimum distance between runs.
 	 * @details Each column is a random permutation of the strata with a uniform jitter inside each stratum. Several
 	 *          random starts are improved by swapping two entries of one column, which keeps the Latin property,
-	 *          and a swap is kept when it does not decrease the minimum distance. Deterministic for a given seed.
+	 *          and a swap is kept when it does not decrease the criterion (the minimum distance, or minus phi_p for
+	 *          Criterion::PhiP). Deterministic for a given seed.
 	 */
 	class MaximinLatinHypercube : public DesignStrategy
 	{

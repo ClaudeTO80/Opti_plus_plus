@@ -1,3 +1,6 @@
+/** @file FullFactorial.cpp
+ *  @brief Full factorial design: level indices in mixed-radix order, and the mapping of levels to values.
+ */
 #include "STLHeaders.h"
 #include "FullFactorial.h"
 
@@ -10,6 +13,7 @@ bool FullFactorial::generateIndicesMatrix()
 	int numVars = (int)levels_.size();
 	int currLevel = 0;
 
+	// The product of an empty list of levels is 1: with no variables the matrix has one empty row.
 	auto numSamples = accumulate(begin(levels_), end(levels_), 1, std::multiplies<int>());
 
 	matrixIndices_.clear();
@@ -22,6 +26,8 @@ bool FullFactorial::generateIndicesMatrix()
 		matrixIndices_.push_back(currSample);
 	}
 
+	// Variable k changes once every (product of the levels of variables 0 to k-1) rows and cycles
+	// through its levels, so variable 0 varies fastest.
 	currLevel = numVars - 1;
 	int locNumSamples = numSamples;
 	auto myvector = levels_;
@@ -29,6 +35,7 @@ bool FullFactorial::generateIndicesMatrix()
 
 	for_each(myvector.begin(), myvector.end(), [&](int curr)
 	{
+		// Requires every level count to be at least 1: a zero count divides by zero here, and nothing checks it.
 		locNumSamples /= curr;
 		int pos = 0;
 		for (int i = 0; i < numSamples; ++i)
@@ -92,6 +99,7 @@ bool FullFactorial::generate()
 		values.push_back(currVar);
 	}
 
+	// Row i takes, for each variable, the value at the level index stored in matrixIndices_[i].
 	matrix_.clear();
 	matrix_.reserve(numSamples);
 
@@ -117,6 +125,7 @@ void FullFactorial::setLevels(const std::vector<int>& levels)
 
 void FullFactorial::dumpIndicesMatrix(ostream& os, string separator)
 {
+	// Each row is written as its indices, each followed by the separator, then a newline. An empty matrix writes nothing.
 	if (matrixIndices_.size() == 0)
 		return;
 
@@ -138,6 +147,7 @@ void FullFactorial::dumpIndicesMatrix(	const string& fileName,
 												ios_base::openmode mode, 
 												string separator)
 {
+	// The file is opened, and truncated or appended as mode says, even when there is nothing to write.
 	ofstream ofs(fileName, mode);
 	dumpIndicesMatrix(ofs, separator);
 	ofs.close();

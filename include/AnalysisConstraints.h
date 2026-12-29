@@ -24,8 +24,8 @@ namespace AnalysisGenerator
 		/// AV_ (value in a list of admissible values).
 		enum ConstrType {LB_=0,UB_,DB_,AV_};
 		/**
-		@brief Returns name of objective
-		@details Returns name of objective. It must be a string with at least 1 character
+		@brief Returns name of constraint
+		@details Returns name of constraint. It must be a string with at least 1 character
 		@return name: name of objective
 		@since 0.1.0
 		*/

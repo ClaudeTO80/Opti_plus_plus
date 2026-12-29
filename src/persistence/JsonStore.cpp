@@ -1,3 +1,7 @@
+/**
+ * @file JsonStore.cpp
+ * @brief JSON form of a Dataset: the layout, and the mapping of its fields to JSON values.
+ */
 // JSON form of a Dataset, written and read with TK4CPP::JSON.
 //
 // Layout of the document:
@@ -24,6 +28,7 @@ namespace AnalysisGenerator::Persistence
 	{
 		using TK4CPP::JSON::Value;
 
+		/** @brief Wraps a real as a JSON number, or as the string from detail::formatReal() when it is not finite. */
 		Value realValue(double v)
 		{
 			if (std::isfinite(v))
@@ -31,6 +36,7 @@ namespace AnalysisGenerator::Persistence
 			return Value(detail::formatReal(v));
 		}
 
+		/** @brief Reads a real from a JSON number, or from a string accepted by detail::parseReal(). Throws for other types. */
 		double realOf(const Value& v)
 		{
 			if (v.isNumber())
@@ -45,6 +51,7 @@ namespace AnalysisGenerator::Persistence
 			return detail::parseReal(*s);
 		}
 
+		/** @brief Returns the value of an object member. Throws if the key is missing. */
 		const Value& member(const Value& object, std::string_view key)
 		{
 			auto r = object.get(key);
@@ -52,6 +59,7 @@ namespace AnalysisGenerator::Persistence
 			return r->get();
 		}
 
+		/** @brief Returns the elements of an array. Throws, naming @p what, if the value is not an array. */
 		const Value::Array& arrayOf(const Value& v, std::string_view what)
 		{
 			auto r = v.asArray();
@@ -59,6 +67,7 @@ namespace AnalysisGenerator::Persistence
 			return r->get();
 		}
 
+		/** @brief Reads a non-negative integer. Throws if the value is not an integer or is negative. */
 		std::size_t indexOf(const Value& v)
 		{
 			auto i = v.asInt64();
@@ -66,6 +75,7 @@ namespace AnalysisGenerator::Persistence
 			return static_cast<std::size_t>(*i);
 		}
 
+		/** @brief Converts a vector of reals to a JSON array, one element at a time with realValue(). */
 		Value realArray(const std::vector<double>& xs)
 		{
 			Value::Array out;
@@ -75,6 +85,7 @@ namespace AnalysisGenerator::Persistence
 			return Value(std::move(out));
 		}
 
+		/** @brief Reads a JSON array of reals with realOf(). Throws, naming @p what, if the value is not an array. */
 		std::vector<double> realsOf(const Value& v, std::string_view what)
 		{
 			const auto& array = arrayOf(v, what);
@@ -86,6 +97,9 @@ namespace AnalysisGenerator::Persistence
 		}
 	}
 
+	// Mapping: bounds are [lo, hi] pairs, senses are "minimize" or "maximize", and constraints is an integer.
+	// Samples, objectives and constraints are arrays of reals; failed is a boolean; pareto holds integer indices.
+	// The Dataset is validated first, so an inconsistent one is not written.
 	std::string toJson(const Dataset& data)
 	{
 		validate(data);
@@ -134,6 +148,9 @@ namespace AnalysisGenerator::Persistence
 		return TK4CPP::JSON::serialize(root, { .pretty = true });
 	}
 
+	// Checks the format tag and version 1, then reads the problem part and requires it to match problem
+	// (requireSameProblem) before any sample is read. validate() runs at the end. A JSON syntax error is
+	// reported with the message of the parser.
 	Dataset fromJson(const std::string& text, const Problem& problem)
 	{
 		auto parsed = TK4CPP::JSON::parse(text);

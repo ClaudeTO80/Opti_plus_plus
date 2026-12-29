@@ -24,7 +24,7 @@ namespace AnalysisGenerator
 	 - information for all samples in `samples_` if they are feasible or unfeasible (member data `feasibile_`)
 	 - information for all samples in `samples_` if they are belong to Pareto front (member data `paretoSols_`)
 	 - correlation coefficients which define how all parameters in `params_` (input) are correlated with all objective in 
-	 `objs_` and constraints in `constr_` (member data `corrCoeff_`)
+	 `objs_` (member data `corrCoeff_`)
 
 	 Explicit constructors are not available, but it is possible getting shared pointer to object instances via member functions
 	 @ref create (which is also static) and @ref clone (useful to copy data and use them as backup or inner processes 
@@ -102,12 +102,10 @@ namespace AnalysisGenerator
 
 		/**
 		@brief Adds a parameter to analysis parameters set
-		@details Adds a parameter to analysis parameters set. Joining new parameter is sucessfull only if another parameter 
-		with same name	does not exist yet. If it already exists, joining fails. If joining fails, function returns shared 
-		pointer of parameter already defined in analysis parameters set.
+		@details Adds @p param to the set. A null pointer is not added. No check is made for a parameter with the same name, so a
+		duplicate name is appended to the set.
 		@param param: shared pointer of parameter to be added
-		@return addedPara: shared pointer to added parameter. If joining fails, function returns shared	pointer of parameter 
-		already defined in analysis parameters set.
+		@return addedPara: the pointer passed in, which is null if nothing was added.
 		@since 0.1.0.0
 		*/
 		std::shared_ptr<AnalysisParameter> addParameter(std::shared_ptr<AnalysisParameter> param);
@@ -115,13 +113,12 @@ namespace AnalysisGenerator
 		/**
 		@brief Adds a double bounded parameter to analysis parameters set
 		@details Adds a parameter to analysis parameters set. This overload defines a double bounded parameter.
-		Joining new parameter is sucessfull only if another parameter with same name	does not exist yet. If it already 
-		exists, joining fails. Information about new parameter are given via input parameters @p name, @p lb, @p ub. 
+		Information about the new parameter is given via input parameters @p name, @p lb, @p ub. The call fails, and returns null,
+		if a parameter with the same name already exists, or if the arguments are invalid (empty name or lb >= ub).
 		@param name: name of parameter to be added
 		@param lb: lower bound of parameter to be added
 		@param ub: upper bound of parameter to be added
-		@return addedPara: shared pointer to added parameter. If joining fails, function returns shared	pointer of parameter
-		already defined in analysis parameters set.
+		@return addedPara: shared pointer to added parameter, or null if the call failed.
 		@since 0.1.0.0
 		*/
 		std::shared_ptr<AnalysisParameter> addParameter(std::string name, double lb, double ub);
@@ -129,12 +126,10 @@ namespace AnalysisGenerator
 		/**
 		@brief Adds a values defined parameter to analysis parameters set
 		@details Adds a parameter to analysis parameters set. This overload defines a parameter with fixed values.
-		Joining new parameter is sucessfull only if another parameter with same name	does not exist yet. If it already
-		exists, joining fails. Information about new parameter are given via input parameters @p name, @p values,.
+		The call fails, and returns null, if a parameter with the same name already exists, or if @p name or @p values is empty.
 		@param name: name of parameter to be added
 		@param values: vector of fixed values of parameter to be added
-		@return addedPara: shared pointer to added parameter. If joining fails, function returns shared	pointer of parameter
-		already defined in analysis parameters set.
+		@return addedPara: shared pointer to added parameter, or null if the call failed.
 		@since 0.1.0.0
 		*/
 		std::shared_ptr<AnalysisParameter> addParameter(std::string name, const std::vector<double>& values);
@@ -340,7 +335,7 @@ namespace AnalysisGenerator
 		SamplesSet samplesConstr_;
 
 		/**
-		For each constraint in `samplesConstr_`, keeps information if they are satisfied (true) or broken (true)
+		For each constraint in `samplesConstr_`, keeps information if they are satisfied (true) or broken (false)
 		@since 0.1.0.0
 		@sa setConstraintSatisfied setSampleFeasible
 		*/
@@ -363,8 +358,7 @@ namespace AnalysisGenerator
 		std::vector<bool> paretoSols_;
 
 		/**
-		For each parameter in `params_`, keeps information of correlation coefficients among parameters and objectives & 
-		constraints. Correlation coefficients are evaluated by member function @ref evalCorrCoeff.
+		For each parameter in `params_`, keeps information of correlation coefficients among parameters and objectives. Correlation coefficients are evaluated by member function @ref evalCorrCoeff.
 		@since 0.1.0.0
 		@sa evalCorrCoeff
 		*/

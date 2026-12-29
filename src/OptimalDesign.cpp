@@ -1,3 +1,7 @@
+/**
+ * @file OptimalDesign.cpp
+ * @brief D- and I-optimal design by coordinate exchange over a candidate set.
+ */
 #include "OptimalDesign.h"
 
 #include <algorithm>
@@ -37,11 +41,13 @@ namespace AnalysisGenerator
 
 		/**
 		 * @brief Cholesky factor L (lower, A = L L') of a symmetric matrix.
+		 * @details A pivot not above 1e-12 times the largest diagonal entry of A is treated as singular.
 		 * @return false when A is not numerically positive definite.
 		 */
 		bool cholesky(const Matrix& A, Matrix& L)
 		{
 			const std::size_t p = A.size();
+			// Scale of the matrix, used as the reference for the pivot test.
 			double scale = 0.0;
 			for (std::size_t i = 0; i < p; ++i)
 				scale = std::max(scale, std::abs(A[i][i]));
@@ -51,6 +57,7 @@ namespace AnalysisGenerator
 				double d = A[j][j];
 				for (std::size_t k = 0; k < j; ++k)
 					d -= L[j][k] * L[j][k];
+				// Pivot test; a non-finite pivot also fails.
 				if (!(d > 1e-12 * scale) || !std::isfinite(d))
 					return false;
 				L[j][j] = std::sqrt(d);
@@ -137,7 +144,12 @@ namespace AnalysisGenerator
 			return modelMatrix(candidates, terms);
 		}
 
-		/// True when the candidate levels of @p spec are valid: one entry per factor, every level in [-1, 1].
+		/**
+		 * @brief Checks the factor levels and candidate levels of @p spec.
+		 * @details Levels must lie in [-1, 1], levels must have one entry per factor when given, and a continuous
+		 *          factor requires candidateLevels.
+		 * @return The first violated rule as a message, or an empty string when the levels are valid.
+		 */
 		std::string levelsMessage(const DesignSpec& spec)
 		{
 			if (!spec.levels.empty() && spec.levels.size() != spec.numFactors())
@@ -162,6 +174,7 @@ namespace AnalysisGenerator
 
 	double logDeterminant(const std::vector<std::vector<double>>& coded, ModelTerms terms)
 	{
+		// An empty design has no information matrix, so it is treated as singular.
 		if (coded.empty())
 			return -inf;
 		return score(modelMatrix(coded, terms), {}, OptimalityCriterion::D);
@@ -171,6 +184,7 @@ namespace AnalysisGenerator
 	                                 const std::vector<std::vector<double>>& candidates,
 	                                 ModelTerms terms)
 	{
+		// No design or no candidates: the prediction variance is not defined, reported as +infinity.
 		if (coded.empty() || candidates.empty())
 			return inf;
 		const auto rows = modelMatrix(coded, terms);
@@ -333,6 +347,7 @@ namespace AnalysisGenerator
 		if (best.empty())
 			throw std::runtime_error(name() + ": no full-rank design found in " + std::to_string(restarts_) + " restarts");
 
+		// Candidate indices are sorted, so the rows follow the candidate order and not the exchange order.
 		std::sort(best.begin(), best.end());
 		DesignMatrix d;
 		d.coded.reserve(n + spec.centrePoints);

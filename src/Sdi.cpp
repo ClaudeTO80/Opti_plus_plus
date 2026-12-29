@@ -1,3 +1,7 @@
+/**
+ * @file Sdi.cpp
+ * @brief Stochastic Design Improvement: target-seeking search, and the Spearman and PRCC sensitivity maps.
+ */
 #include "Sdi.h"
 
 #include <algorithm>
@@ -53,7 +57,7 @@ namespace AnalysisGenerator
 
 		/**
 		 * @brief Index of the best successful evaluation of a batch.
-		 * @return The index, or npos when no evaluation of the batch is successful.
+		 * @return The index, or static_cast<std::size_t>(-1) when no evaluation of the batch is successful.
 		 */
 		std::size_t bestIndex(const std::vector<Evaluation>& evals, const std::vector<double>& target,
 		                      const std::vector<double>& scale)
@@ -130,7 +134,11 @@ namespace AnalysisGenerator
 			return m;
 		}
 
-		/// Points of a result that have finite objectives, as row indices.
+		/**
+		 * @brief Row indices of the points of @p result whose objectives are all finite.
+		 * @details Result does not store the failed flag of Evaluation. Failed points carry infinite objectives
+		 *          (see failedEvaluation()), so finiteness is the only test applied.
+		 */
 		std::vector<std::size_t> usablePoints(const Result& result)
 		{
 			std::vector<std::size_t> rows;
@@ -201,7 +209,7 @@ namespace AnalysisGenerator
 			}
 		};
 
-		// 1. Screening.
+		// 1. Screening. Ulhs and ImanConover only reorder the values of each column, so every stratum is kept.
 		auto screen = latinHypercube(options.initialSamples, bounds, gen);
 		if (options.screening == ScreeningDesign::Ulhs)
 			screen = ulhs(screen);
@@ -224,6 +232,7 @@ namespace AnalysisGenerator
 		}
 
 		// 3. Initial centre: best successful screening point. No successful point: nothing to move from.
+		// The result then holds only the screening points, and its Pareto front is empty.
 		std::size_t best = bestIndex(screenEvals, options.target, scale);
 		if (best == static_cast<std::size_t>(-1))
 		{
@@ -234,6 +243,7 @@ namespace AnalysisGenerator
 		Key centreKey = keyOf(screenEvals[best], options.target, scale);
 
 		// 4. Iterations with the 1/5 rule on the step (step as a fraction of each variable's range).
+		// One step value is shared by all variables.
 		double step = options.initialStep;
 		std::normal_distribution<double> noise(0.0, 1.0);
 		std::size_t stagnantRun = 0;
@@ -289,6 +299,7 @@ namespace AnalysisGenerator
 			{
 				stagnantRun = 0;
 			}
+			// Step shrunk to numerical zero: no further progress is possible.
 			if (!(step > 1e-12))
 				break;
 		}
@@ -336,6 +347,7 @@ namespace AnalysisGenerator
 		const std::size_t dim = result.x.empty() ? 0 : result.x.front().size();
 		const std::size_t m = result.f.empty() ? 0 : result.f.front().size();
 		std::vector<std::vector<double>> map(dim, std::vector<double>(m, kNaN));
+		// Fewer usable points than the number of columns plus two: the map stays NaN.
 		if (rows.size() < dim + m + 2)
 			return map;
 

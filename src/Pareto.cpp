@@ -1,3 +1,6 @@
+/** @file Pareto.cpp
+ *  @brief Pareto dominance, fast non-dominated sorting and crowding distances.
+ */
 #include "Pareto.h"
 #include <algorithm>
 #include <cmath>
@@ -110,6 +113,7 @@ namespace AnalysisGenerator::Pareto
 
 		while (!current.empty())
 		{
+			// A point joins the next front when the last of its dominators is removed from this one.
 			std::vector<std::size_t> next;
 			for (std::size_t p : current)
 				for (std::size_t q : dominated[p])
@@ -149,12 +153,15 @@ namespace AnalysisGenerator::Pareto
 			dist[order.front()] = inf;
 			dist[order.back()] = inf;
 
+			// Gaps are taken between sorted neighbours and divided by the range of this objective.
+			// A zero or non-finite range leaves the interior points unchanged for this objective.
 			const double range = f[front[order.back()]][k] - f[front[order.front()]][k];
 			if (!(range > 0.0) || !std::isfinite(range))
 				continue;  // degenerate objective: no interior contribution
 
 			for (std::size_t j = 1; j + 1 < n; ++j)
 			{
+				// Boundary points already hold infinity and are skipped.
 				if (std::isinf(dist[order[j]]))
 					continue;
 				const double diff = f[front[order[j + 1]]][k] - f[front[order[j - 1]]][k];
@@ -197,6 +204,7 @@ namespace AnalysisGenerator::Pareto
 					lo = std::min(lo, f[front[p]][k]);
 					hi = std::max(hi, f[front[p]][k]);
 				}
+				// Scale to [0, 1] over the front. A constant objective becomes all zeros.
 				for (std::size_t p = 0; p < n; ++p)
 					value[p] = (hi == lo) ? 0.0 : (f[front[p]][k] - lo) / (hi - lo);
 

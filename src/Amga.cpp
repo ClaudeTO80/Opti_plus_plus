@@ -1,3 +1,4 @@
+/** @file Amga.cpp  @brief AMGA: Amga::execute and its operators (SBX, polynomial mutation, LHS, tournament). */
 #include "Amga.h"
 #include "ArchiveSupport.h"
 #include "Pareto.h"
@@ -14,14 +15,26 @@ namespace AnalysisGenerator
 		using Bounds = std::vector<std::pair<double, double>>;
 		using Point = Detail::EvaluatedPoint;
 
-		/// AMGA draws the distribution index at random: 0.1 eta, eta or 10 eta with probability 0.3, 0.4, 0.3.
+		/**
+		 * @brief Draws the randomised distribution index of one operator call.
+		 * @details The index is 0.1 eta, eta or 10 eta with probability 0.3, 0.4 and 0.3.
+		 * @param eta Nominal distribution index.
+		 * @param rng Random number generator.
+		 * @return The drawn index.
+		 */
 		double randomizedEta(double eta, std::mt19937_64& rng)
 		{
 			const double u = std::generate_canonical<double, 53>(rng);
 			return u < 0.3 ? 0.1 * eta : (u <= 0.7 ? eta : 10.0 * eta);
 		}
 
-		/// Bounded SBX (Deb and Agrawal 1995) on physical variables, with the AMGA randomised index.
+		/**
+		 * @brief Bounded SBX (Deb and Agrawal 1995) on physical variables, with the AMGA randomised index.
+		 * @details The pair is recombined with probability @p probability; otherwise the children are copies of
+		 *          the parents. One index is drawn per pair. Each variable is crossed with probability 0.5, except
+		 *          when the parent values differ by less than 1e-14. Crossed children are clamped to @p bounds, and
+		 *          for each crossed variable the two children are assigned to the two offspring at random.
+		 */
 		std::pair<std::vector<double>, std::vector<double>> simulatedBinaryCrossover(
 			const std::vector<double>& p1, const std::vector<double>& p2, const Bounds& bounds,
 			double eta, std::mt19937_64& rng, double probability)
@@ -77,7 +90,12 @@ namespace AnalysisGenerator
 			return { std::move(c1), std::move(c2) };
 		}
 
-		/// Bounded polynomial mutation (Deb and Goyal 1996) on physical variables, with the AMGA randomised index.
+		/**
+		 * @brief Bounded polynomial mutation (Deb and Goyal 1996) on physical variables, with the AMGA randomised index.
+		 * @details One index is drawn per call. Each variable is mutated with probability @p probability. A mutated
+		 *          variable is first clamped to its bounds; a variable whose bounds have no positive width is only
+		 *          clamped.
+		 */
 		void polynomialMutation(std::vector<double>& x, const Bounds& bounds,
 		                        double probability, double eta, std::mt19937_64& rng)
 		{
@@ -119,7 +137,11 @@ namespace AnalysisGenerator
 			}
 		}
 
-		/// Latin hypercube sample in physical units: one permutation of strata per variable.
+		/**
+		 * @brief Latin hypercube sample in physical units: one permutation of strata per variable.
+		 * @details Each variable's @p count strata are visited in a random order, with a uniform point inside each
+		 *          stratum.
+		 */
 		std::vector<std::vector<double>> latinHypercube(std::size_t count, const Bounds& bounds, std::mt19937_64& rng)
 		{
 			std::vector<std::vector<double>> xs(count, std::vector<double>(bounds.size(), 0.0));
@@ -138,7 +160,13 @@ namespace AnalysisGenerator
 			return xs;
 		}
 
-		/// Binary tournament without replacement on (rank, crowding), as in AMGA.
+		/**
+		 * @brief Binary tournament without replacement on (rank, crowding), as in AMGA.
+		 * @details The indices are shuffled and paired in order, so every index takes part in exactly one match. In a
+		 *          match the lower rank wins; on equal rank the larger diversity wins; a full tie is decided at random.
+		 *          An unpaired last index (odd size) takes no part.
+		 * @return One winner index per match, i.e. floor(size / 2) indices.
+		 */
 		std::vector<std::size_t> tournamentWithoutReplacement(const std::vector<std::size_t>& rank,
 		                                                      const std::vector<double>& diversity,
 		                                                      std::mt19937_64& rng)
@@ -199,6 +227,7 @@ namespace AnalysisGenerator
 		std::size_t generations = 0;
 		while (!exhausted() && (p.generations == 0 || generations < p.generations))
 		{
+			// Fewer than four archived points cannot form a mating pool: the run ends here.
 			if (archive.size() < 4)
 				break;
 
@@ -249,6 +278,7 @@ namespace AnalysisGenerator
 				children.push_back(std::move(pair.second));
 			}
 
+			// Keep only the children that the evaluation budget still allows.
 			if (budgeted && evaluations + children.size() > p.maxEvaluations)
 				children.resize(p.maxEvaluations - evaluations);
 			if (children.empty())

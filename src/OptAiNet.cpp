@@ -1,3 +1,4 @@
+/** @file OptAiNet.cpp  @brief opt-aiNet: OptAiNet::execute with clonal local search, suppression and newcomers. */
 #include "OptAiNet.h"
 #include "ArchiveSupport.h"
 #include <algorithm>
@@ -11,6 +12,7 @@ namespace AnalysisGenerator
 	{
 		using Bounds = std::vector<std::pair<double, double>>;
 		using Point = Detail::EvaluatedPoint;
+		/// Initial bound of the min and max search in normalisedFitness().
 		const double kInf = std::numeric_limits<double>::infinity();
 
 		/// A network cell: its position in the normalised box and its evaluated physical point.
@@ -19,7 +21,9 @@ namespace AnalysisGenerator
 			std::vector<double> u;  ///< Position in [0,1]^n.
 			Point p;                ///< Physical point, objectives and violation.
 
+			/// True when the point has zero constraint violation.
 			bool feasible() const { return p.violation == 0.0; }
+			/// The single objective in minimisation sense.
 			double cost() const { return p.fMin[0]; }
 		};
 
@@ -33,6 +37,7 @@ namespace AnalysisGenerator
 			return a.cost() < b.cost();
 		}
 
+		/// Maps a point of the normalised box [0,1]^n to physical units using @p bounds.
 		std::vector<double> toPhysical(const std::vector<double>& u, const Bounds& bounds)
 		{
 			std::vector<double> x(u.size());
@@ -41,6 +46,7 @@ namespace AnalysisGenerator
 			return x;
 		}
 
+		/// Euclidean distance between two points of the same dimension.
 		double euclidean(const std::vector<double>& a, const std::vector<double>& b)
 		{
 			double s = 0.0;
@@ -96,7 +102,8 @@ namespace AnalysisGenerator
 			return out;
 		};
 
-		// Affinity suppression: cells closer than sigma_s are merged, keeping the preferred one.
+		// Affinity suppression: cells are visited from the most preferred; a feasible cell closer than sigma_s
+		// to a cell already kept is removed. Infeasible cells are never kept.
 		auto suppress = [&](const std::vector<Cell>& cells)
 		{
 			std::vector<std::size_t> order;
@@ -125,6 +132,7 @@ namespace AnalysisGenerator
 		};
 
 		// Normalised fitness f* in [0,1] (1 is the best feasible cell). Infeasible cells get 0.
+		// When all feasible cells have the same cost, each of them gets 1.
 		auto normalisedFitness = [](const std::vector<Cell>& cells)
 		{
 			std::vector<double> fstar(cells.size(), 0.0);
@@ -143,6 +151,7 @@ namespace AnalysisGenerator
 		};
 
 		// One local-search iteration: affinity-proportional clones, then elitist selection per cell.
+		// Clones that leave [0,1]^n are discarded before evaluation and are not counted.
 		// Returns the number of clones evaluated.
 		auto clonalStep = [&](std::vector<Cell>& pop)
 		{
@@ -192,7 +201,8 @@ namespace AnalysisGenerator
 
 		while (!stop)
 		{
-			// Local search until the average fitness of the feasible cells is stable.
+			// Local search until the average fitness of the feasible cells is stable. The stability test is not
+			// applied while no cell is feasible. The loop also ends when an iteration evaluates no clone.
 			double previousAverage = 0.0;
 			bool haveAverage = false;
 			while (true)
@@ -231,13 +241,15 @@ namespace AnalysisGenerator
 			if (stop)
 				break;
 
-			// Network interaction: suppression, then convergence test on the memory size.
+			// Network interaction: suppression, then convergence test on the memory size. The run stops when the
+			// memory size equals that of the previous suppression.
 			const std::vector<Cell> memory = suppress(pop);
 			if (memory.size() == previousMemory)
 				break;
 			previousMemory = memory.size();
 
-			// Diversity: memory plus newcomers, proportional to the memory size.
+			// Diversity: memory plus newcomers, proportional to the memory size. With an empty memory,
+			// initialCells newcomers are drawn instead.
 			const std::size_t newcomers = memory.empty()
 				? p.initialCells
 				: static_cast<std::size_t>(std::ceil(p.newcomerFraction * (double)memory.size()));

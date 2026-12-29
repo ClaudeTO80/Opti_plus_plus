@@ -1,6 +1,6 @@
 # Opti++ — README di progetto
 
-Aggiornato al 2026-12-25, dopo l'aggiunta di `feat/doe-strategies` (strategie DOE selezionabili, vedi sotto); in precedenza `feat/phase3-process-pool` (esecuzione distribuita senza rete: formato di scambio, worker, pool di processi; in precedenza `feat/technique-parameters`). Descrive cosa esiste, cosa è stato verificato e cosa no.
+Aggiornato al 2026-12-29: commenti Doxygen dei sorgenti in `src/` e negli header (vedi la sezione finale e la voce 140 del TODO). Precedente: 2026-12-25, dopo l'aggiunta di `feat/doe-strategies` (strategie DOE selezionabili, vedi sotto); in precedenza `feat/phase3-process-pool` (esecuzione distribuita senza rete: formato di scambio, worker, pool di processi; in precedenza `feat/technique-parameters`). Descrive cosa esiste, cosa è stato verificato e cosa no.
 
 ## Obiettivo intermedio
 
@@ -171,3 +171,13 @@ Nuovo test `benchmark_functions` (`test/test_benchmark_functions.cpp`, funzioni 
 | Build Debug, `-Wall -Wextra` | GCC 13.3 | build senza warning nei file modificati; ctest: tutti i test verdi tranne `benchmark_functions` |
 | Build Debug | Clang 18.1 | build senza warning nei file modificati; ctest: tutti i test verdi tranne `benchmark_functions` |
 | Oracolo NSGA-II-cpp | GCC 14.2 Release | ctest 19/20: l'oracolo passa; fallisce solo `benchmark_functions` |
+
+## Aggiornamento 2026-12-29 (documentazione Doxygen dei sorgenti)
+
+Commenti Doxygen aggiunti o corretti in 39 file di `src/` e negli header di `include/` che ne avevano bisogno. Il passaggio è solo documentale: il codice non è stato toccato. Le frasi corrette sono elencate nella voce 140 del TODO. Ci sono anche possibili bug letti dal codice ma non riprodotti: sono nella voce 141.
+
+| Verifica | Strumento | Risultato |
+|---|---|---|
+| Codice invariato rispetto a `HEAD` su 55 file modificati (commenti, righe vuote e indentazione esclusi dal confronto solo per i commenti) | script Python fuori dal repo, confronto del testo senza commenti | 55 file OK, nessuna riga di codice cambiata |
+| Build Doxygen della configurazione pubblica (`doc/Doxyfile`) | Doxygen 1.9.8 | exit 0, 0 warning |
+| Compilazione e test | CMake | non eseguiti: il sottomodulo `3rdParty/TK4CPP` è vuoto nel clone, quindi la configurazione si ferma |

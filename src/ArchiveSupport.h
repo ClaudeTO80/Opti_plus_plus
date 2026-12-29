@@ -1,3 +1,7 @@
+/**
+ * @file ArchiveSupport.h
+ * @brief Point records and archive helpers shared by the archive-based algorithms (AMGA, VAIS).
+ */
 #pragma once
 #include <cstddef>
 #include <vector>

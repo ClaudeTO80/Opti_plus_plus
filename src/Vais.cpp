@@ -1,3 +1,4 @@
+/** @file Vais.cpp  @brief VAIS: Vais::execute, the SiSA-based clonal selection loop, and its helpers. */
 #include "Vais.h"
 #include "ArchiveSupport.h"
 #include "Pareto.h"
@@ -14,6 +15,7 @@ namespace AnalysisGenerator
 		using Point = Detail::EvaluatedPoint;
 		const double kInf = std::numeric_limits<double>::infinity();
 
+		/// Uniform random sample of @p count points inside @p bounds; used for the initial population and newcomers.
 		std::vector<std::vector<double>> uniformSample(std::size_t count, const Bounds& bounds, std::mt19937_64& rng)
 		{
 			std::vector<std::vector<double>> xs(count, std::vector<double>(bounds.size(), 0.0));
@@ -123,7 +125,8 @@ namespace AnalysisGenerator
 			{
 				const std::size_t cells = population.size();
 
-				// Mutation amplitude of each cell from its normalised SiSA fitness.
+				// Mutation amplitude of each cell from its normalised SiSA fitness. The SiSA is computed over the
+			// current cells only, before this round's clones are added.
 				std::vector<std::vector<double>> cellF;
 				cellF.reserve(cells);
 				for (const auto& c : population)
@@ -176,7 +179,8 @@ namespace AnalysisGenerator
 				for (std::size_t j = 0; j < insideIdx.size(); ++j)
 					clones[insideIdx[j]] = std::move(evaluatedInside[j]);
 
-				// Infeasible clones: bisection of the amplitude between the parent (feasible) and the clone.
+				// Infeasible clones: bisection of the amplitude in [0, alpha], amplitude 0 being the parent. The feasible
+				// trial with the largest amplitude is kept. The parent is not required to be feasible.
 				std::vector<bool> valid(clones.size(), true);
 				for (std::size_t k = 0; k < clones.size(); ++k)
 				{
@@ -222,7 +226,8 @@ namespace AnalysisGenerator
 				for (std::size_t i = 0; i < cells; ++i)
 					population[i].fitness = sisa.fitness[i];
 
-				// Non-dominated points of the population go to the memory.
+				// Non-dominated points of the population go to the memory. Infeasible points are not admitted:
+				// updateArchive() drops them.
 				std::vector<Point> nondominated;
 				for (std::size_t idx = 0; idx < pF.size(); ++idx)
 				{
@@ -260,7 +265,9 @@ namespace AnalysisGenerator
 			if (remaining() == 0)
 				break;
 
-			// Step 8: memory (lowest fitness first, leaving room for newcomers) plus random newcomers.
+			// Step 8: keep the lowest-fitness memory members, leaving room for at least ceil(newcomerFraction * N)
+			// newcomers, then fill the rest with feasible uniform samples. The population can stay smaller than N
+			// when the sampling rounds (maxRepairIterations) do not find enough feasible points.
 			const auto minNewcomers = static_cast<std::size_t>(std::ceil(p.newcomerFraction * static_cast<double>(p.populationSize)));
 			const std::size_t keep = std::min(memory.size(), p.populationSize - minNewcomers);
 			std::vector<std::size_t> order(memory.size());

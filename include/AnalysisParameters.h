@@ -19,7 +19,7 @@ namespace AnalysisGenerator
 	or a set of allowed values (member `values_`). Last feature of a parameter is being scalar or vectorial 
 	(one dimensional array). Such characteristic is defined via member `dim_`. It exposes only member methods 
 	devoted to information retriving. All constructors and setting method are private and accessible only by class 
-	@ref AnalysisParameter which handles a set of AnalysisParameter instances
+	@ref AnalysisParameterCreator, which creates AnalysisParameter instances
 	@since 0.1.0
 	*/
 	class AnalysisParameter
@@ -173,7 +173,7 @@ namespace AnalysisGenerator
 			return std::shared_ptr<AnalysisParameter>(new AnalysisParameter(name, values));
 		}
 
-		/// Creates an array parameter of @p dim elements with bounds lb <= value <= ub.
+		/// Creates a parameter with bounds lb <= value <= ub. @p dim is validated but not stored, so the result is scalar.
 		/// Returns null if @p name is empty, lb >= ub or @p dim is not positive.
 		static std::shared_ptr<AnalysisParameter> createParameter(const std::string& name, double lb, double ub, int dim)
 		{
@@ -183,7 +183,7 @@ namespace AnalysisGenerator
 			return std::shared_ptr<AnalysisParameter>(new AnalysisParameter(name, lb, ub));
 		}
 
-		/// Creates an array parameter of @p dim elements with fixed admissible values.
+		/// Creates a parameter with fixed admissible values. @p dim is validated but not stored, so the result is scalar.
 		/// Returns null if @p name or @p values is empty or @p dim is not positive.
 		static std::shared_ptr<AnalysisParameter> createParameter(const std::string& name, const std::vector<double>& values, int dim)
 		{

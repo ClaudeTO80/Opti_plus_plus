@@ -1,3 +1,4 @@
+/** @file Nsga2.cpp  @brief Real-coded NSGA-II: Nsga2::execute and its variation operators. */
 #include "Optimizer.h"
 #include "NsgaCommon.h"
 #include "Pareto.h"
@@ -16,7 +17,14 @@ namespace AnalysisGenerator
 		using nsga::rankAndCrowd;
 		using nsga::selectNext;
 
-		/// Binary tournament on (rank, crowding distance).
+		/**
+		 * @brief Binary tournament on (rank, crowding distance).
+		 * @details Two members are drawn uniformly at random, with replacement. The lower rank wins; on equal rank
+		 *          the larger crowding distance wins, and the first drawn member wins a full tie.
+		 * @param pop Ranked population.
+		 * @param gen Random number generator.
+		 * @return Index in @p pop of the winner.
+		 */
 		std::size_t tournament(const std::vector<Member>& pop, std::mt19937& gen)
 		{
 			std::uniform_int_distribution<std::size_t> pick(0, pop.size() - 1);
@@ -27,7 +35,16 @@ namespace AnalysisGenerator
 			return pop[a].crowding >= pop[b].crowding ? a : b;
 		}
 
-		/// Simulated binary crossover (Deb and Agrawal, 1995), applied per variable with probability 0.5.
+		/**
+		 * @brief Simulated binary crossover (Deb and Agrawal, 1995), applied per variable with probability 0.5.
+		 * @details Variables whose parent values differ by less than 1e-14 are left unchanged. Children are
+		 *          clamped to @p bounds.
+		 * @param c1 First child, in/out: holds the first parent on entry.
+		 * @param c2 Second child, in/out: holds the second parent on entry.
+		 * @param bounds Lower and upper bound of each variable.
+		 * @param eta Distribution index.
+		 * @param gen Random number generator.
+		 */
 		void simulatedBinaryCrossover(std::vector<double>& c1, std::vector<double>& c2,
 		                              const std::vector<std::pair<double, double>>& bounds,
 		                              double eta, std::mt19937& gen)
@@ -62,7 +79,16 @@ namespace AnalysisGenerator
 			}
 		}
 
-		/// Polynomial mutation (Deb and Goyal, 1996).
+		/**
+		 * @brief Polynomial mutation (Deb and Goyal, 1996).
+		 * @details Each variable is mutated with probability @p probability. Variables whose bounds have no positive
+		 *          width are not changed. Mutated variables are clamped to @p bounds.
+		 * @param x Decision vector, mutated in place.
+		 * @param bounds Lower and upper bound of each variable.
+		 * @param probability Per-variable mutation probability.
+		 * @param eta Distribution index.
+		 * @param gen Random number generator.
+		 */
 		void polynomialMutation(std::vector<double>& x,
 		                        const std::vector<std::pair<double, double>>& bounds,
 		                        double probability, double eta, std::mt19937& gen)
@@ -149,6 +175,7 @@ namespace AnalysisGenerator
 			for (std::size_t i = 0; i < N; ++i)
 				pool.push_back(makeMember(problem, std::move(children[i]), childEvals[i]));
 
+			// Parents and children compete for the N survivors.
 			population = selectNext(pool, N);
 		}
 

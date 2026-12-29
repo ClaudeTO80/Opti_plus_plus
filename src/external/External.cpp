@@ -31,6 +31,7 @@ namespace AnalysisGenerator
 {
 namespace
 {
+	/// Removes leading and trailing spaces, tabs and carriage returns from @p s. Other white space is kept.
 	std::string trim(const std::string& s)
 	{
 		const auto b = s.find_first_not_of(" \t\r");
@@ -40,12 +41,14 @@ namespace
 	}
 
 	/// Replaces every occurrence of @p what in @p text by @p with.
+	/// The search resumes after the inserted text, so a replacement is never matched again.
 	void replaceAll(std::string& text, const std::string& what, const std::string& with)
 	{
 		for (std::size_t pos = 0; (pos = text.find(what, pos)) != std::string::npos; pos += with.size())
 			text.replace(pos, what.size(), with);
 	}
 
+	/// Formats @p v with "%.17g", which reads back as the same double.
 	std::string formatReal(double v)
 	{
 		char buf[32];
@@ -54,6 +57,8 @@ namespace
 	}
 
 	/// Converts @p s to a finite double. On failure sets @p error, naming @p key, and returns false.
+	/// Leading white space is accepted (strtod skips it); trailing characters, values out of range (ERANGE),
+	/// infinities and NaN are rejected.
 	bool parseFiniteNumber(const std::string& s, const std::string& key, double& out, std::string& error)
 	{
 		errno = 0;
@@ -67,7 +72,8 @@ namespace
 		return true;
 	}
 
-	/// Splits one CSV line at each ',' and trims every field.
+	/// Splits one CSV line at each ',' and trims every field. Quotes are not interpreted:
+	/// parseCsvText rejects them before this call.
 	std::vector<std::string> splitCsvLine(const std::string& line)
 	{
 		std::vector<std::string> fields;
@@ -81,7 +87,8 @@ namespace
 		return fields;
 	}
 
-	/// Result of one run, reported to the caller as a failed Evaluation with the given reason.
+	/// Evaluation of a sample that failed: objectives and constraints are NaN and failed is set.
+	/// The reason is not stored here; the caller passes it to ExternalSimulatorSpec::onFailure.
 	Evaluation failed(std::size_t nObj, std::size_t nCon)
 	{
 		Evaluation e;
@@ -100,7 +107,9 @@ bool parseKeyValueText(const std::string& text, const std::vector<std::string>& 
 	std::string line;
 	while (std::getline(in, line)) {
 		const std::string t = trim(line);
+		// Blank and comment lines are skipped. Keys not requested by the caller are read but not used.
 		if (t.empty() || t[0] == '#') continue;
+		// The key ends at the first '='; the value is everything after it, so it may contain '='.
 		const auto eq = t.find('=');
 		if (eq == std::string::npos) { error = "line without '=': " + t; return false; }
 		const std::string key = trim(t.substr(0, eq));
@@ -128,6 +137,7 @@ bool parseCsvText(const std::string& text, const std::vector<std::string>& keys,
 		const std::string t = trim(line);
 		if (!t.empty()) lines.push_back(t);
 	}
+	// Only non-blank lines are counted: exactly two must remain, the header line and the data line.
 	if (lines.size() != 2) {
 		error = "expected one header line and one data line, found " + std::to_string(lines.size()) + " non-blank lines";
 		return false;
@@ -168,6 +178,7 @@ bool parseJsonText(const std::string& text, const std::vector<std::string>& keys
 	for (const auto& k : keys) {
 		const auto it = members.find(k);
 		if (it == members.end()) { error = "missing member: " + k; return false; }
+		// A member must be a JSON number whose double value is finite; any other type is an error.
 		if (!it->second.isNumber()) { error = "member " + k + " is not a number"; return false; }
 		const auto d = it->second.asDouble();
 		if (!d || !std::isfinite(*d)) { error = "value of " + k + " is not a finite number"; return false; }
@@ -179,6 +190,7 @@ bool parseJsonText(const std::string& text, const std::vector<std::string>& keys
 namespace
 {
 	/// Parses the output file according to its format; the single entry point used by the evaluation.
+	/// A value outside the OutputFormat enumeration is reported as an error.
 	bool parseOutput(OutputFormat format, const std::string& text, const std::vector<std::string>& keys,
 	                 std::vector<double>& values, std::string& error)
 	{
@@ -194,7 +206,7 @@ namespace
 
 namespace
 {
-	/// FNV-1a, 64 bit, as "fnv1a64:" followed by 16 hexadecimal digits.
+	/// FNV-1a, 64 bit, as "fnv1a64:" followed by 16 hexadecimal digits. Not a cryptographic hash.
 	std::string fnv1aHex(const std::string& bytes)
 	{
 		std::uint64_t h = 14695981039346656037ULL;
@@ -208,6 +220,7 @@ namespace
 	}
 
 	/// Path of a copied file as the evaluation will see it: relative paths are taken from the current directory.
+	/// The result is absolute. If it cannot be computed, @p p is returned unchanged.
 	std::filesystem::path resolvedSource(const std::filesystem::path& p)
 	{
 		std::error_code ec;
@@ -225,7 +238,8 @@ namespace
 		return fnv1aHex(buf.str());
 	}
 
-	/// Replaces every "{{x<i>}}" in @p text by the i-th value of @p x, formatted as %.17g.
+	/// Replaces every "{{x&lt;i&gt;}}" in @p text by the i-th value of @p x, formatted as %.17g.
+	/// A placeholder whose index is not below x.size() is left in the text.
 	std::string fillTemplate(std::string text, const std::vector<double>& x)
 	{
 		for (std::size_t i = 0; i < x.size(); ++i)
@@ -244,6 +258,7 @@ namespace
 	};
 
 	/// Runs the program once in @p caseDir with input built from @p inputTemplate and @p x.
+	/// Failures are reported in the returned CaseOutcome.
 	CaseOutcome runCase(const ExternalSimulatorSpec& spec, const std::filesystem::path& caseDir,
 	                    const std::string& inputTemplate, const std::vector<double>& x,
 	                    const std::vector<std::string>& keys, std::stop_token stop)
@@ -262,6 +277,8 @@ namespace
 		}
 
 		// 1b. Copied files: read from the host, placeholders filled, written into the case directory.
+		// The source is read again for every case, so a change of its content applies from the next evaluation.
+		// Copies are written after the input: a target named like inputName overwrites the input, unchecked.
 		for (const CopiedFile& c : spec.copiedFiles) {
 			std::ifstream src(c.source, std::ios::binary);
 			if (!src) {
@@ -282,6 +299,9 @@ namespace
 		}
 
 		// 2. Program run in the case directory, output redirected to files there. A stop request kills the program.
+		// The program is started with its argument list and no shell. Only {workdir} is substituted, and only in
+		// the arguments. The run is limited by spec.timeout. stdout and stderr go to stdout.log and stderr.log.
+		// A run stopped by the stop request is not a failure of its own; the sibling that failed is reported.
 		std::vector<std::string> args = spec.arguments;
 		const std::string workdir = caseDir.string();
 		for (auto& a : args) replaceAll(a, "{workdir}", workdir);
@@ -304,7 +324,7 @@ namespace
 			return out;
 		}
 
-		// 3. Results from the output file.
+		// 3. Results from the output file. A file that cannot be opened is MissingOutput; a parse error is ParseOutput.
 		std::ifstream in(caseDir / spec.outputName, std::ios::binary);
 		if (!in) {
 			out.kind = FailureKind::MissingOutput;
@@ -322,6 +342,8 @@ namespace
 	}
 
 	/// Whether the directory of a sample must survive the call. @p failure is empty for a successful sample.
+	/// A successful sample keeps it only for Retention::Always. A failed one uses its keepForFailure entry if
+	/// there is one, and otherwise keeps it unless Retention::Never.
 	bool shouldKeep(const ExternalSimulatorSpec& spec, std::optional<FailureKind> failure)
 	{
 		if (!failure) return spec.retention == Retention::Always;
@@ -340,6 +362,8 @@ namespace
 	}
 
 	/// Combines the objectives of the cases (Aggregation) and the constraints (Max) into one Evaluation.
+	/// Each entry of perCase holds the nObj objectives followed by the nCon constraints. Mean divides the sum by
+	/// the number of cases; Max starts from negative infinity.
 	Evaluation combine(const std::vector<std::vector<double>>& perCase, std::size_t nObj, std::size_t nCon,
 	                   Aggregation how)
 	{
@@ -364,6 +388,9 @@ namespace
 
 std::string simulatorFingerprint(const ExternalSimulatorSpec& spec)
 {
+	// Every field is length-prefixed by appendField, and every list is preceded by its count, so different
+	// specifications cannot give the same text. A copied file contributes its target, its resolved source
+	// path and the digest of its content.
 	std::string canon;
 	appendField(canon, spec.executable);
 	appendField(canon, std::to_string(spec.arguments.size()));
@@ -395,6 +422,7 @@ void requireSimulator(const std::map<std::string, std::string>& sessionParameter
 	const auto it = sessionParameters.find(kSimulatorFingerprintKey);
 	if (it == sessionParameters.end())
 		throw std::runtime_error("session has no simulator fingerprint (parameter " + std::string(kSimulatorFingerprintKey) + ")");
+	// Computed now: this reads every copied source file.
 	const std::string given = simulatorFingerprint(spec);
 	if (it->second != given)
 		throw std::runtime_error("session was created with another simulator: stored " + it->second +
@@ -403,6 +431,8 @@ void requireSimulator(const std::map<std::string, std::string>& sessionParameter
 
 Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 {
+	// Checked here, at construction: a bad target throws std::invalid_argument before any evaluation.
+	// Relative sources are resolved now, against the current directory.
 	for (CopiedFile& c : spec.copiedFiles) {
 		const std::filesystem::path target(c.target);
 		if (c.target.empty() || target.is_absolute() || target.has_root_name() || target.has_root_directory())
@@ -431,6 +461,7 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 		TK4CPP::Utility::TempDirectory& dir = *sample;
 		const std::string workdir = dir.path().string();
 
+		// Keys in output order: objectives first, then constraints. combine() relies on this order.
 		std::vector<std::string> keys = spec.objectiveKeys;
 		keys.insert(keys.end(), spec.constraintKeys.begin(), spec.constraintKeys.end());
 
@@ -448,11 +479,13 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 				}
 			}
 		}
+		// Input template of case k; without caseTemplates, the single inputTemplate.
 		auto templateOf = [&](std::size_t k) -> const std::string& {
 			return spec.caseTemplates.empty() ? spec.inputTemplate : spec.caseTemplates[k];
 		};
 
 		// Cases run concurrently. The first failure requests a stop, which kills the programs still running.
+		// Only the first failure is recorded; cancelled cases do not set it.
 		std::stop_source stopAll;
 		std::mutex mtx;
 		std::string firstError;
@@ -476,6 +509,7 @@ Problem::Function makeExternalFunction(ExternalSimulatorSpec spec)
 			}
 		} // jthreads join here
 
+		// The sample fails with the first error. Its directory is kept only if the policy for firstKind says so.
 		if (!firstError.empty()) {
 			if (shouldKeep(spec, firstKind)) dir.keep();
 			return fail(firstError, workdir);

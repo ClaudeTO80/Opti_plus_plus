@@ -1,9 +1,16 @@
+/** @file AnalysisGenerator.cpp  @brief Generator::dumpMatrix: writes the design matrix as delimited text. */
 #include "AnalysisGenerator.h"
 #include "STLHeaders.h"
 
 using namespace std;
 using namespace AnalysisGenerator;
 
+/**
+ * @brief Writes the design matrix to @p os, one sample per line.
+ * @details Returns false, and writes nothing, if the matrix is empty. With @p headers, the first line holds the option names of genopts_
+ * in insertion order, and var_<j> for columns without a name. The column count is taken from the first row and the other rows are not checked.
+ * Every value is followed by @p separator.
+ */
 bool Generator::dumpMatrix(	ostream& os, 
 							bool headers, 
 							string separator)
@@ -39,6 +46,11 @@ bool Generator::dumpMatrix(	ostream& os,
 	return true;
 }
 
+/**
+ * @brief Writes the design matrix to a file.
+ * @details The file is opened with @p mode before the matrix is checked, so an empty matrix still creates or truncates it.
+ * Returns false if the file cannot be opened or the matrix is empty.
+ */
 bool Generator::dumpMatrix(	const string& fileName,
 							bool headers,
 							ios_base::openmode mode,

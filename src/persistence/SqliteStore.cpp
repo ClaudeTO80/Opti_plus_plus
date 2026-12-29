@@ -1,16 +1,20 @@
-// SQLite3 store of optimisation sessions, on top of TK4CPP::DB (SOCI backend).
-//
-// Schema (all REAL columns hold IEEE doubles; NaN is stored as NULL):
-//   sessions(id, name, num_constraints, created_at)
-//   session_parameters(session_id, key, value)
-//   variables(session_id, idx, lower, upper)          bounds of each variable
-//   objectives(session_id, idx, sense)                "minimize" or "maximize"
-//   samples(session_id, idx, evaluated, failed)       one row per sample
-// Values of the REAL columns: NaN is NULL, -0.0 is an 8-byte BLOB, any other double is a REAL (see dbReal).
-//   sample_variables(session_id, idx, var, value)     decision vector of each sample
-//   sample_objectives(session_id, idx, k, value)      objectives of each evaluated sample
-//   sample_constraints(session_id, idx, k, value)     constraints of each evaluated sample
-//   pareto(session_id, idx)                           Pareto front, once the session is complete
+/**
+ * @file SqliteStore.cpp
+ * @brief Implementation of SqliteStore: SQLite3 store of optimisation sessions, on top of TK4CPP::DB (SOCI backend).
+ * @details Schema (all REAL columns hold IEEE doubles; NaN is stored as NULL):
+ * @code
+ *   sessions(id, name, num_constraints, created_at)
+ *   session_parameters(session_id, key, value)
+ *   variables(session_id, idx, lower, upper)          bounds of each variable
+ *   objectives(session_id, idx, sense)                "minimize" or "maximize"
+ *   samples(session_id, idx, evaluated, failed)       one row per sample
+ *   sample_variables(session_id, idx, var, value)     decision vector of each sample
+ *   sample_objectives(session_id, idx, k, value)      objectives of each evaluated sample
+ *   sample_constraints(session_id, idx, k, value)     constraints of each evaluated sample
+ *   pareto(session_id, idx)                           Pareto front, once the session is complete
+ * @endcode
+ * Values of the REAL columns: NaN is NULL, -0.0 is an 8-byte BLOB, any other double is a REAL (see dbReal).
+ */
 #include "Codec.h"
 #include "Persistence.h"
 #include <TK4CPP/DB/DB.h>
@@ -36,6 +40,8 @@ namespace AnalysisGenerator::Persistence
 		using DbParams = TK4CPP::DB::Params;
 		using DbConnection = TK4CPP::DB::IConnection;
 
+		/// DDL statements run by the constructor. Every statement uses IF NOT EXISTS, so opening an existing file
+		/// leaves its tables unchanged.
 		const char* const kSchema[] = {
 			"CREATE TABLE IF NOT EXISTS sessions ("
 			"  id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -56,6 +62,7 @@ namespace AnalysisGenerator::Persistence
 			"  session_id INTEGER NOT NULL, idx INTEGER NOT NULL,"
 			"  evaluated INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,"
 			"  PRIMARY KEY (session_id, idx))",
+			// Index for the pending-sample query (evaluated = 0, ordered by idx).
 			"CREATE INDEX IF NOT EXISTS samples_pending ON samples (session_id, evaluated, idx)",
 			"CREATE TABLE IF NOT EXISTS sample_variables ("
 			"  session_id INTEGER NOT NULL, idx INTEGER NOT NULL, var INTEGER NOT NULL, value REAL,"
@@ -71,7 +78,8 @@ namespace AnalysisGenerator::Persistence
 			"  PRIMARY KEY (session_id, idx))",
 		};
 
-		// Unwraps a TK4CPP::DB result, turning its error into std::runtime_error.
+		/// Unwraps a TK4CPP::DB result, turning its error into std::runtime_error.
+		/// @p what names the failed operation in the message. For a void result only the error is checked.
 		template <class T>
 		T take(TK4CPP::DB::Result<T>&& r, const char* what)
 		{
@@ -81,9 +89,9 @@ namespace AnalysisGenerator::Persistence
 				return std::move(*r);
 		}
 
-		// SQLite stores NaN as NULL, which is read back as a NaN.
-		// A -0.0 is stored as the 8 bytes of its representation: SQLite 3.45 may keep a REAL -0.0 as the integer 0,
-		// and the sign is lost. A BLOB is stored as it is, and the value is read back with the same bits.
+		/// Value of a REAL column or parameter. SQLite stores NaN as NULL, which is read back as a NaN.
+		/// A -0.0 is stored as the 8 bytes of its representation: SQLite 3.45 may keep a REAL -0.0 as the integer 0,
+		/// and the sign is lost. A BLOB is stored as it is, and the value is read back with the same bits.
 		DbValue dbReal(double v)
 		{
 			if (std::isnan(v))
@@ -97,16 +105,20 @@ namespace AnalysisGenerator::Persistence
 			return DbValue{ v };
 		}
 
+		/// Value of an INTEGER column or parameter (identifiers, indices, counts).
 		DbValue dbInt(std::int64_t v)
 		{
 			return DbValue{ v };
 		}
 
+		/// Value of a TEXT column or parameter.
 		DbValue dbText(const std::string& s)
 		{
 			return DbValue{ s };
 		}
 
+		/// Reads a REAL column. NULL gives NaN, an INTEGER is converted, and a BLOB is read as the 8 bytes of a double.
+		/// @throws std::runtime_error for any other type, or for a BLOB that is not 8 bytes long.
 		double realFrom(const DbValue& v)
 		{
 			if (std::holds_alternative<std::monostate>(v))
@@ -126,19 +138,22 @@ namespace AnalysisGenerator::Persistence
 			throw std::runtime_error("persistence: a REAL column holds a value of another type");
 		}
 
+		/// Reads an INTEGER column. @throws std::runtime_error if the value has another type.
 		std::int64_t intFrom(const DbValue& v)
 		{
 			detail::require(std::holds_alternative<std::int64_t>(v), "an INTEGER column holds another type");
 			return std::get<std::int64_t>(v);
 		}
 
+		/// Reads a TEXT column. @throws std::runtime_error if the value has another type.
 		std::string textFrom(const DbValue& v)
 		{
 			detail::require(std::holds_alternative<std::string>(v), "a TEXT column holds another type");
 			return std::get<std::string>(v);
 		}
 
-		// Runs work inside one transaction: committed when work returns, rolled back when it throws.
+		/// Runs work inside one transaction: committed when work returns, rolled back when it throws.
+		/// Only exceptions from work trigger the rollback; a failed commit is reported without one.
 		void inTransaction(DbConnection& conn, const std::function<void()>& work)
 		{
 			take(conn.beginTransaction(), "begin");
@@ -154,16 +169,20 @@ namespace AnalysisGenerator::Persistence
 			take(conn.commit(), "commit");
 		}
 
+		/// Runs a query and returns all of its rows.
 		TK4CPP::DB::ResultSet queryRows(DbConnection& conn, const char* sql, const DbParams& params = {})
 		{
 			return take(conn.query(sql, params), "query");
 		}
 
+		/// Runs a statement that returns no rows.
 		void run(DbConnection& conn, const char* sql, const DbParams& params = {})
 		{
 			take(conn.execute(sql, params), "statement");
 		}
 
+		/// Runs a query that must return exactly one row with one column, and reads it as an INTEGER.
+		/// @throws std::runtime_error otherwise.
 		std::int64_t scalar(DbConnection& conn, const char* sql, const DbParams& params = {})
 		{
 			auto rs = queryRows(conn, sql, params);
@@ -171,7 +190,8 @@ namespace AnalysisGenerator::Persistence
 			return intFrom(rs.rows[0][0]);
 		}
 
-		// Stored evaluation of one sample; evaluated is false while the sample is still pending.
+		/// Stored evaluation of one sample; evaluated is false while the sample is still pending.
+		/// A pending sample has no objectives or constraints.
 		struct Stored
 		{
 			bool evaluated = false;
@@ -179,17 +199,19 @@ namespace AnalysisGenerator::Persistence
 		};
 	}
 
+	/// Connection of a SqliteStore and the queries shared by its members.
 	struct SqliteStore::Impl
 	{
 		std::unique_ptr<DbConnection> conn;
 
+		/// @throws std::runtime_error if no session has identifier @p id.
 		void requireSession(std::int64_t id) const
 		{
 			detail::require(scalar(*conn, "SELECT COUNT(*) FROM sessions WHERE id = :id", { { "id", dbInt(id) } }) == 1,
 			                "no session with id " + std::to_string(id));
 		}
 
-		// Problem description stored with session id (no samples).
+		/// Bounds, senses and number of constraints of session @p id, without samples.
 		Dataset describeSession(std::int64_t id) const
 		{
 			requireSession(id);
@@ -209,12 +231,14 @@ namespace AnalysisGenerator::Persistence
 			return data;
 		}
 
+		/// Number of samples of session @p id that are not evaluated yet.
 		std::size_t pendingCount(std::int64_t id) const
 		{
 			return static_cast<std::size_t>(scalar(*conn,
 				"SELECT COUNT(*) FROM samples WHERE session_id = :id AND evaluated = 0", { { "id", dbInt(id) } }));
 		}
 
+		/// Indices of at most @p limit pending samples of session @p id, in increasing order.
 		std::vector<std::int64_t> pendingIndices(std::int64_t id, std::size_t limit) const
 		{
 			auto rs = queryRows(*conn,
@@ -226,6 +250,8 @@ namespace AnalysisGenerator::Persistence
 			return out;
 		}
 
+		/// Decision vector of sample @p idx of session @p id, in variable order.
+		/// @throws std::runtime_error if the sample does not have @p dims values.
 		std::vector<double> sampleX(std::int64_t id, std::int64_t idx, std::size_t dims) const
 		{
 			auto rs = queryRows(*conn,
@@ -239,7 +265,9 @@ namespace AnalysisGenerator::Persistence
 			return x;
 		}
 
-		// Stored evaluations of all samples of session id, indexed by sample.
+		/// Stored evaluations of all samples of session @p id, indexed by sample.
+		/// The failed flag is read for every sample; objectives and constraints only exist for evaluated samples,
+		/// in k order.
 		std::vector<Stored> readEvaluations(std::int64_t id) const
 		{
 			std::vector<Stored> out;
@@ -271,11 +299,13 @@ namespace AnalysisGenerator::Persistence
 
 	SqliteStore::SqliteStore(const std::string& path) : impl_(std::make_unique<Impl>())
 	{
+		// The file is opened or created by TK4CPP::DB with the sqlite3 backend; a failure names the path.
 		TK4CPP::DB::ConnectionSettings settings{ "sqlite3", "db=" + path };
 		auto conn = TK4CPP::DB::connect(settings);
 		if (!conn)
 			throw std::runtime_error("persistence: cannot open database '" + path + "': " + conn.error().message);
 		impl_->conn = std::move(*conn);
+		// No explicit transaction wraps the schema statements.
 		for (const char* sql : kSchema)
 			run(*impl_->conn, sql);
 	}
@@ -294,6 +324,8 @@ namespace AnalysisGenerator::Persistence
 
 		DbConnection& conn = *impl_->conn;
 		std::int64_t id = 0;
+		// The checks above run before any write. The session row, parameters, bounds, senses and samples are
+		// inserted in one transaction, so a failure leaves no partial session.
 		inTransaction(conn, [&] {
 			run(conn, "INSERT INTO sessions (name, num_constraints) VALUES (:name, :nc)",
 			    { { "name", dbText(name) }, { "nc", dbInt(static_cast<std::int64_t>(problem.numConstraints())) } });
@@ -337,6 +369,7 @@ namespace AnalysisGenerator::Persistence
 			SessionInfo info;
 			info.id = intFrom(row[0]);
 			info.name = textFrom(row[1]);
+			// Every stored evaluation of the session is read to count the evaluated and feasible samples.
 			auto evaluations = impl_->readEvaluations(info.id);
 			info.samples = evaluations.size();
 			for (const Stored& s : evaluations)
@@ -344,6 +377,7 @@ namespace AnalysisGenerator::Persistence
 				if (!s.evaluated)
 					continue;
 				++info.evaluated;
+				// Feasible: evaluated, not failed, and total violation 0.
 				if (!s.evaluation.failed && violationOf(s.evaluation) == 0.0)
 					++info.feasible;
 			}
@@ -368,6 +402,7 @@ namespace AnalysisGenerator::Persistence
 	std::size_t SqliteStore::evaluate(std::int64_t id, const Problem& problem, std::size_t maxPoints, std::size_t batchSize)
 	{
 		detail::require(batchSize > 0, "batchSize must be positive");
+		// Throws if the session does not exist or describes another problem; nothing is evaluated before that.
 		requireSameProblem(impl_->describeSession(id), problem);
 
 		DbConnection& conn = *impl_->conn;
@@ -377,6 +412,8 @@ namespace AnalysisGenerator::Persistence
 		while (done < maxPoints)
 		{
 			const std::size_t want = std::min(batchSize, maxPoints - done);
+			// Each batch is evaluated without a transaction, then its results and evaluated flags are stored together.
+			// If the process stops mid-batch, its samples stay pending and are evaluated again by the next call.
 			auto pending = impl_->pendingIndices(id, want);
 			if (pending.empty())
 				break;
@@ -407,6 +444,7 @@ namespace AnalysisGenerator::Persistence
 		}
 
 		// Once every sample is evaluated, the front is computed from the stored evaluations and kept in the database.
+		// This also happens when this call evaluated nothing.
 		if (impl_->pendingCount(id) == 0)
 		{
 			auto stored = impl_->readEvaluations(id);
@@ -429,6 +467,7 @@ namespace AnalysisGenerator::Persistence
 	Dataset SqliteStore::load(std::int64_t id) const
 	{
 		Dataset data = impl_->describeSession(id);
+		// Evaluations and front are incomplete while samples are pending, so such a session is rejected.
 		const std::size_t pending = impl_->pendingCount(id);
 		detail::require(pending == 0, "session " + std::to_string(id) + " has " + std::to_string(pending) +
 		                              " samples still to evaluate; call evaluate() first");
@@ -449,6 +488,7 @@ namespace AnalysisGenerator::Persistence
 		for (const auto& row : front.rows)
 			data.pareto.push_back(static_cast<std::size_t>(intFrom(row[0])));
 
+		// Checks the sizes and index ranges of what was read; throws on the first inconsistency.
 		validate(data);
 		return data;
 	}

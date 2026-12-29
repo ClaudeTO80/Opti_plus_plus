@@ -33,7 +33,7 @@ namespace AnalysisGenerator
 		double beta = 2.0;                    ///< Weight of the heuristic in the transition rule, non-negative.
 		double persistence = 0.5;             ///< Pheromone persistence (rho) per colony, in [0, 1].
 		double initialPheromone = 1.0;        ///< Initial pheromone (tau0), positive.
-		double depositScale = 1.0;            ///< Deposit scale (Q): an ant deposits Q / cost, positive.
+		double depositScale = 1.0;            ///< Deposit scale (Q): a deposit is Q / cost of the depositing solution, positive.
 		double q0 = 0.9;                      ///< Probability of greedy choice in Ant Colony System, in [0, 1].
 		double localUpdateRate = 0.1;         ///< Local update rate (xi) of Ant Colony System, in [0, 1].
 		double globalUpdateRate = 0.1;        ///< Global update rate of Ant Colony System, in [0, 1].
