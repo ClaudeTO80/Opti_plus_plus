@@ -8,6 +8,14 @@
 namespace AnalysisGenerator
 {
 	/**
+	 * @brief Design of the initial screening points.
+	 * @details LatinHypercube is the plain Latin hypercube. Ulhs decorrelates it (see ulhs()). ImanConover
+	 *          gives it the correlation matrix SdiParameters::screeningCorrelation (see imanConover()).
+	 *          Both correlated designs keep the strata of the Latin hypercube in every variable.
+	 */
+	enum class ScreeningDesign { LatinHypercube, Ulhs, ImanConover };
+
+	/**
 	 * @brief Parameters of the Stochastic Design Improvement technique.
 	 * @details The search moves a cloud of samples towards a target vector of objective values. Each iteration
 	 *          draws batchSize normal perturbations around the current centre and moves the centre to the
@@ -31,6 +39,10 @@ namespace AnalysisGenerator
 		double initialStep = 0.1;             ///< Initial step as a fraction of each variable's range, in (0, 1].
 		double stagnationThreshold = 0.05;    ///< Improving-feasible fraction below which a batch counts as stagnant, in [0, 1].
 		std::size_t stagnantBatchesToStop = 2; ///< Consecutive stagnant batches that stop the search early. At least 1.
+		ScreeningDesign screening = ScreeningDesign::LatinHypercube; ///< Design of the initial screening points.
+		/// Target correlation of the screening points, used by ScreeningDesign::ImanConover only.
+		/// Square, one row per variable, unit diagonal, symmetric, positive definite.
+		std::vector<std::vector<double>> screeningCorrelation;
 
 		void validate() const override;
 		void validateFor(const Problem& problem) const override;
