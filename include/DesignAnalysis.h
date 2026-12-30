@@ -184,4 +184,46 @@ namespace AnalysisGenerator
 	 *         entries.
 	 */
 	StationaryPoint stationaryPoint(const OlsFit& fit, std::size_t factors);
+
+	/**
+	 * @brief Direction of the search: towards the maximum (Ascent) or the minimum (Descent) of the response.
+	 */
+	enum class PathSense
+	{
+		Ascent,   ///< Increase the response.
+		Descent   ///< Decrease the response.
+	};
+
+	/**
+	 * @brief Path of steepest ascent or descent from the centre of a first-order fit.
+	 * @details The direction is proportional to the main-effect coefficients b_j, scaled so that the factor with the
+	 *          largest |b_j| moves by exactly one step per iteration. The points are x_s = s * step * direction
+	 *          for s = 0, ..., steps, in coded units, so points[0] is the centre of the first-order design. The
+	 *          path is not truncated at the bounds: insideRegion says which points lie in [-1, 1]^k, and the
+	 *          caller decides where to stop. Predicted responses are those of the first-order model, so the
+	 *          path is a guide to where to run the next experiment, not a verified improvement.
+	 */
+	struct AscentPath
+	{
+		std::vector<double> direction;                  ///< Coded direction: the factor with the largest |b_j| has entry +-1.
+		std::vector<std::vector<double>> points;        ///< steps + 1 points in coded units, points[0] is the centre.
+		std::vector<double> predicted;                  ///< Fitted first-order response at each point.
+		std::vector<bool> insideRegion;                 ///< True when every coordinate of the point lies in [-1, 1].
+	};
+
+	/**
+	 * @brief Steepest ascent or descent path from a first-order fit.
+	 * @param fit     Fit of a ModelTerms::Linear model (intercept and main effects only), in modelRow() order.
+	 * @param factors Number k of factors.
+	 * @param step    Coded increment of the factor with the largest |b_j| at each iteration. Positive and finite.
+	 * @param steps   Number of iterations, at least 1.
+	 * @param sense   PathSense::Ascent or PathSense::Descent.
+	 * @throws std::invalid_argument if factors is zero, step is not positive and finite, steps is zero, the fit does
+	 *         not have modelSize(k, Linear) coefficients, or every main-effect coefficient is zero (no direction).
+	 */
+	AscentPath steepestPath(const OlsFit& fit,
+	                        std::size_t factors,
+	                        double step,
+	                        std::size_t steps,
+	                        PathSense sense = PathSense::Ascent);
 }

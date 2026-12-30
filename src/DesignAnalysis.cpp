@@ -542,4 +542,59 @@ namespace AnalysisGenerator
 		out.insideRegion = std::all_of(out.x.begin(), out.x.end(), [](double v) { return std::fabs(v) <= 1.0; });
 		return out;
 	}
+
+	AscentPath steepestPath(const OlsFit& fit,
+	                        std::size_t factors,
+	                        double step,
+	                        std::size_t steps,
+	                        PathSense sense)
+	{
+		if (factors == 0)
+			throw std::invalid_argument("steepestPath: needs at least one factor");
+		if (!(step > 0.0) || !std::isfinite(step))
+			throw std::invalid_argument("steepestPath: step must be positive and finite");
+		if (steps == 0)
+			throw std::invalid_argument("steepestPath: needs at least one step");
+		const std::size_t k = factors;
+		const std::size_t p = modelSize(k, ModelTerms::Linear);
+		if (fit.coefficients.size() != p)
+			throw std::invalid_argument("steepestPath: expected a first-order fit with " + std::to_string(p) +
+			                            " coefficients for " + std::to_string(k) + " factors, got " +
+			                            std::to_string(fit.coefficients.size()));
+
+		// Column order of modelRow() for Linear: intercept, then the k main effects.
+		const auto& c = fit.coefficients;
+		double maxAbs = 0.0;
+		for (std::size_t j = 0; j < k; ++j)
+			maxAbs = std::max(maxAbs, std::fabs(c[1 + j]));
+		if (maxAbs == 0.0)
+			throw std::invalid_argument("steepestPath: all main-effect coefficients are zero, there is no direction");
+
+		const double sign = sense == PathSense::Ascent ? 1.0 : -1.0;
+		AscentPath out;
+		out.direction.resize(k);
+		for (std::size_t j = 0; j < k; ++j)
+			out.direction[j] = sign * c[1 + j] / maxAbs;
+
+		out.points.reserve(steps + 1);
+		out.predicted.reserve(steps + 1);
+		out.insideRegion.reserve(steps + 1);
+		for (std::size_t s = 0; s <= steps; ++s)
+		{
+			const double t = step * static_cast<double>(s);
+			std::vector<double> x(k);
+			double value = c[0];
+			bool inside = true;
+			for (std::size_t j = 0; j < k; ++j)
+			{
+				x[j] = t * out.direction[j];
+				value += c[1 + j] * x[j];
+				inside = inside && std::fabs(x[j]) <= 1.0;
+			}
+			out.points.push_back(std::move(x));
+			out.predicted.push_back(value);
+			out.insideRegion.push_back(inside);
+		}
+		return out;
+	}
 }

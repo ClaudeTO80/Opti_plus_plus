@@ -201,6 +201,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testStationaryPoint OptiLib)
 	add_test(NAME stationary_point COMMAND testStationaryPoint)
 
+	add_executable(testSteepestPath test/test_steepest_path.cpp)
+	target_link_libraries(testSteepestPath OptiLib)
+	add_test(NAME steepest_path COMMAND testSteepestPath)
+
 	add_executable(testSdi test/test_sdi.cpp)
 	target_link_libraries(testSdi OptiLib)
 	add_test(NAME sdi COMMAND testSdi)
