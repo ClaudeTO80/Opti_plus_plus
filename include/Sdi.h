@@ -69,23 +69,67 @@ namespace AnalysisGenerator
 
 	/**
 	 * @brief Stochastic Design Improvement (SDI): target-seeking search with a cloud of normal perturbations.
-	 * @details Steps of execute():
-	 *          1. Latin hypercube screening of the bounds (initialSamples points).
-	 *          2. Scale of each objective: standard deviation of the successful screening points, so the
-	 *             distance to the target is dimensionless. Scale 1 when the spread is zero or undefined.
-	 *          3. Centre: the feasible successful point closest to the target. When no point is feasible,
-	 *             the successful point with the smallest total violation.
-	 *          4. For each iteration: batchSize normal perturbations of the centre, clipped to the bounds,
-	 *             evaluated as one batch. The centre moves to the best successful sample of the batch under
-	 *             the ordering of step 3, when that sample is better than the centre. The step is multiplied
-	 *             by 1.15 when more than 25% of the batch improves and by 0.80 when less than 15% does (1/5 rule).
-	 *             With adaptStep false the step stays at initialStep, as in the SDI paper.
-	 *          5. The search stops after iterations iterations, or early when stagnantBatchesToStop
-	 *             consecutive batches have an improving-feasible fraction below stagnationThreshold.
+	 * @details SDI looks for a design whose objective vector f(x) is close to a target vector t. It follows
+	 *          the process of Allen (2006), SAE Technical Paper 2006-01-0392, with the differences listed
+	 *          at the end of this section.
+	 *
+	 *          Distance and ordering. With s_k the scale of objective k (step 2 below), the distance of a
+	 *          successful point x from the target is
+	 *          \f[ d(x) = \sqrt{ \sum_{k=1}^{m} \left( \frac{f_k(x) - t_k}{s_k} \right)^{2} }, \f]
+	 *          and the total violation is v(x) = sum of the positive constraint violations (zero when feasible).
+	 *          The ordering key of a successful point is the pair (0, d(x)) when v(x) = 0 and (1, v(x)) otherwise,
+	 *          compared lexicographically: every feasible point precedes every infeasible one. Smaller is better.
+	 *
+	 *          Steps of execute():
+	 *          1. Screening: initialSamples points of the bounds, from a Latin hypercube (or a correlated
+	 *             variant, see ScreeningDesign).
+	 *          2. Scale: s_k is the standard deviation of objective k over the successful screening points;
+	 *             s_k = 1 when that value is zero or not finite.
+	 *          3. Centre c: the successful screening point with the smallest key. When no screening point
+	 *             is successful, execute() returns the screening points only and an empty Pareto front.
+	 *          4. Iteration: draw batchSize points x_i = clip(c + sigma (u - l) z_i, l, u), with z_i a vector
+	 *             of independent standard normal values, l and u the bounds, and sigma the step (a fraction of
+	 *             each variable's range, shared by all variables). Evaluate the batch as one unit. Let p be
+	 *             the fraction of the batch that is successful, feasible, and has a key smaller than the
+	 *             centre's key. The centre moves to the best successful point of the batch when its key is
+	 *             smaller than the centre's key.
+	 *          5. Step (1/5 rule, adaptStep): sigma <- 1.15 sigma when p > 0.25, sigma <- 0.80 sigma when
+	 *             p < 0.15, unchanged otherwise. The band 0.15 to 0.25 brackets the classical success rate
+	 *             of 1/5 = 0.20. With adaptStep false, sigma stays at initialStep, as in the paper.
+	 *          6. Stop after iterations iterations; or early when stagnantBatchesToStop consecutive batches
+	 *             have p < stagnationThreshold; or when sigma falls below 1e-12.
+	 *
+	 *          Batch size. The paper states that for n independent samples the probability of at least one
+	 *          sample closer to the target is
+	 *          \f[ p(n) = 1 - \left( \tfrac{1}{2} \right)^{n}, \f]
+	 *          so p(1) = 0.5. The paper quotes 0.99998474 for n = 15; that value is p(16), while p(15) = 0.99996948.
+	 *          This is the origin of the default batchSize = 16. The formula assumes the centre is not close
+	 *          to a physical limit of the model.
+	 *
+	 *          Differences from the paper. (a) The paper keeps the step fixed; here it adapts by default
+	 *          (adaptStep). (b) The paper uses the plain Euclidean distance of the objectives from the target;
+	 *          here each term is divided by s_k so that objectives with different units weigh the same.
+	 *          (c) Failed evaluations are counted (failedEvaluations()). (d) The paper's verification run
+	 *          is available as verify(); targetQuantiles() gives a target estimate from the screening.
+	 *
 	 *          SDI is a local, regional improvement method: it does not guarantee a global optimum on
 	 *          multimodal problems.
 	 *
 	 *          Result contains every evaluated point, screening and iterations included, in evaluation order.
+	 *
+	 *          @par References
+	 *          - G. Allen, "Stochastic Design Improvement: An Efficient Process for an Improved Robust Product
+	 *            Design", SAE Technical Paper 2006-01-0392, 2006. https://doi.org/10.4271/2006-01-0392
+	 *          - R. L. Iman and J. C. Helton, "A Comparison of Uncertainty and Sensitivity Analysis Techniques
+	 *            for Computer Models", NUREG/CR-3904, SAND84-1461, Sandia National Laboratories, 1985.
+	 *            https://www.nrc.gov/docs/ML2012/ML20126J501.pdf
+	 *          - R. L. Iman, M. J. Shortencarier and J. D. Johnson, "A FORTRAN 77 Program and User's Guide for the
+	 *            Calculation of Partial Correlation and Standardized Regression Coefficients", NUREG/CR-4122,
+	 *            SAND85-0044, Sandia National Laboratories, 1985.
+	 *          - J. C. Helton, J. D. Johnson, C. J. Sallaberry and C. B. Storlie, "Survey of Sampling-Based Methods
+	 *            for Uncertainty and Sensitivity Analysis", SAND2006-2901, Sandia National Laboratories, 2006.
+	 *            https://digital.library.unt.edu/ark:/67531/metadc891681/m2/1/high_res_d/886897.pdf
+	 *          - A. Saltelli, K. Chan and M. Scott, "Sensitivity Analysis", Wiley, 2000.
 	 */
 	class Sdi : public Algorithm
 	{
@@ -137,19 +181,44 @@ namespace AnalysisGenerator
 
 		/**
 		 * @brief Spearman rank correlation between every decision variable and every objective.
-		 * @details Built from the points of @p result whose objectives are all finite. Entry
-		 *          (i, j) is the correlation of variable i with objective j; NaN where it is undefined
-		 *          (a constant variable or objective).
+		 * @details Entry (i, j) is the Spearman correlation between variable i and objective j, computed on the
+		 *          points of @p result whose objectives are all finite. With R_ip and S_jp the average ranks
+		 *          (tied values receive the mean of their ranks), the coefficient is the Pearson correlation of
+		 *          the ranks:
+		 *          \f[ \rho_{ij} = \frac{\sum_{p} (R_{ip} - \bar R_i)(S_{jp} - \bar S_j)}
+		 *                             {\sqrt{\sum_{p} (R_{ip} - \bar R_i)^2 \, \sum_{p} (S_{jp} - \bar S_j)^2}}. \f]
+		 *          It measures monotone association, linear or not, and lies in [-1, 1]. NaN where undefined
+		 *          (a constant variable or objective, or fewer than two usable points).
+		 *
+		 *          Sensitivity is meaningful on the screening sample (run with iterations = 0): the points of an
+		 *          optimisation run are concentrated by the search itself, which biases the coefficients.
+		 *
+		 *          @par References
+		 *          - Helton, Johnson, Sallaberry and Storlie (2006), SAND2006-2901,
+		 *            https://digital.library.unt.edu/ark:/67531/metadc891681/m2/1/high_res_d/886897.pdf
+		 *
 		 * @return Matrix as a vector of rows: numVariables rows of numObjectives entries.
 		 */
 		static std::vector<std::vector<double>> spearmanMap(const Result& result);
 
 		/**
 		 * @brief Partial rank correlation coefficient (PRCC) between every decision variable and every objective.
-		 * @details Computed from the inverse of the rank correlation matrix of the variables and objectives
-		 *          together, so each entry measures the effect of one variable on one objective with the
-		 *          others held fixed in rank. NaN where undefined or where the correlation matrix is singular.
-		 * @return Matrix as a vector of rows: numVariables rows of numObjectives entries.
+		 * @details Let R be the Spearman correlation matrix of the variables and objectives taken together (the
+		 *          columns of the points with finite objectives), and P = R^{-1} its inverse. Then
+		 *          \f[ \mathrm{PRCC}_{ij} = -\frac{P_{ij}}{\sqrt{P_{ii} P_{jj}}}, \f]
+		 *          the correlation between variable i and objective j after the linear rank effect of all other
+		 *          variables and objectives has been removed. An entry is NaN where undefined, and the whole map is
+		 *          NaN when R is singular: f = 3 x_0 is an exact rank dependence and gives a singular R.
+		 *
+		 *          PRCC controls for the other inputs, so it can be large where the marginal Spearman coefficient
+		 *          is small. Use it to rank inputs, not as a marginal measure.
+		 *
+		 *          @par References
+		 *          - Iman and Helton (1985), NUREG/CR-3904, SAND84-1461, https://www.nrc.gov/docs/ML2012/ML20126J501.pdf
+		 *          - Iman, Shortencarier and Johnson (1985), NUREG/CR-4122, SAND85-0044, Sandia National Laboratories.
+		 *          - Saltelli, Chan and Scott (2000), "Sensitivity Analysis", Wiley.
+		 *
+		 * @return Matrix as a vector of rows: numVariables rows, each with numObjectives entries of the PRCC.
 		 */
 		static std::vector<std::vector<double>> prccMap(const Result& result);
 
