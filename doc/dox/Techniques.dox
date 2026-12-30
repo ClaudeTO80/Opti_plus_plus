@@ -57,6 +57,13 @@ coded design onto the bounds of the problem. The available strategies are:
 - @ref AnalysisGenerator::FractionalFactorial "FractionalFactorial": two-level fractional factorial 2^(k-p), with its resolution taken from
   the defining words.
 - @ref AnalysisGenerator::CentralCompositeFaced "CentralCompositeFaced": face-centred central composite design.
+- @ref AnalysisGenerator::CentralComposite "CentralComposite": central composite design with a chosen axial distance
+  alpha, rotatable (@ref AnalysisGenerator::CentralComposite::rotatableAlpha "rotatableAlpha()") or orthogonal
+  (@ref AnalysisGenerator::CentralComposite::orthogonalAlpha "orthogonalAlpha()", Khuri and Cornell). The coding puts the
+  axial points at the bounds, so the cube sits at +-1/alpha.
+- @ref AnalysisGenerator::ThreeLevelFractionalFactorial "ThreeLevelFractionalFactorial": three-level fractional factorial
+  3^(k-p), with generators such as "C=A+B" taken modulo 3. The array {"C=A+B", "D=A-B"} is the Taguchi L9. Its resolution
+  is not computed.
 - @ref AnalysisGenerator::BoxBehnken "BoxBehnken": Box-Behnken design.
 - @ref AnalysisGenerator::PlackettBurman "PlackettBurman": Plackett-Burman screening designs.
 - @ref AnalysisGenerator::DefinitiveScreening "DefinitiveScreening": definitive screening designs. Only the Paley I construction is implemented.
@@ -81,6 +88,18 @@ It reports, for each term, the estimate (as an effect or as a coefficient), its 
 its two-sided p-value (@ref AnalysisGenerator::TermEstimate). @c lackOfFit() tests the model
 against the pure error, which needs replicated runs, and @c anova() returns the ANOVA table as
 a list of @ref AnalysisGenerator::AnovaRow.
+
+@subsection Optipp_DoE_RSM Response surface: stationary point and steepest path
+@c stationaryPoint() takes a second-order fit and returns the stationary point x_s = -1/2 B^-1 b, its nature (minimum,
+maximum, saddle, or undefined when B is singular), the predicted response there, and the canonical form of the surface
+(@ref AnalysisGenerator::StationaryPoint). The canonical form lists the eigenvalues and the axes of the quadratic form.
+@c steepestPath() takes a first-order fit and returns the path of steepest ascent or descent from the centre, with the
+predicted responses and whether each point lies inside the coded region (@ref AnalysisGenerator::AscentPath). The path
+is not truncated at the bounds.
+
+The test @c test_bradley_lecithin checks the second-order analysis against a published case study (a 25-run central
+composite design with four factors). Its stationary point is a saddle outside the design region, not the maximum
+reported in the source.
 
 @section Optipp_Executors Executors: serial, threads and processes
 Every algorithm evaluates its batches in process by default. A batch can instead be delegated to a

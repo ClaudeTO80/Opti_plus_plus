@@ -416,6 +416,175 @@ namespace AnalysisGenerator
 		return d;
 	}
 
+	CentralComposite::CentralComposite(double alpha) : alpha_(alpha)
+	{
+		if (!std::isfinite(alpha) || alpha < 1.0)
+			throw std::invalid_argument("CentralComposite: alpha must be finite and at least 1");
+	}
+
+	double CentralComposite::rotatableAlpha(std::size_t cubeRuns)
+	{
+		if (cubeRuns == 0)
+			throw std::invalid_argument("CentralComposite::rotatableAlpha: needs at least one cube run");
+		return std::pow(static_cast<double>(cubeRuns), 0.25);
+	}
+
+	double CentralComposite::orthogonalAlpha(std::size_t cubeRuns, std::size_t totalRuns)
+	{
+		if (cubeRuns == 0 || totalRuns <= cubeRuns)
+			throw std::invalid_argument("CentralComposite::orthogonalAlpha: needs 0 < cubeRuns < totalRuns");
+		// (F + 2 alpha^2)^2 = F N  =>  alpha^2 = (sqrt(F N) - F) / 2, which is positive because N > F.
+		const double f = static_cast<double>(cubeRuns);
+		const double n = static_cast<double>(totalRuns);
+		return std::sqrt((std::sqrt(f * n) - f) / 2.0);
+	}
+
+	std::string CentralComposite::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		const std::size_t k = spec.numFactors();
+		if (k < 2)
+			return "needs at least 2 factors";
+		// With alpha = 1 the cube is at the bounds, so its corners set every factor to a bound.
+		if (alpha_ == 1.0 && !spec.extremeCornersAllowed)
+			return "with alpha = 1 the cube includes the corners, which are not allowed";
+		return budgetMessage((std::size_t(1) << k) + 2 * k + spec.centrePoints, spec);
+	}
+
+	/// Cube rows at +-1/alpha, then the axial rows at +-1 on each factor, then the centre points.
+	DesignMatrix CentralComposite::build(const DesignSpec& spec) const
+	{
+		const std::size_t k = spec.numFactors();
+		DesignMatrix d;
+		d.coded = factorialRows(k);
+		for (auto& row : d.coded)
+			for (double& v : row)
+				v /= alpha_;
+		for (std::size_t i = 0; i < k; ++i)
+			for (double s : { -1.0, 1.0 })
+			{
+				std::vector<double> row(k, 0.0);
+				row[i] = s;
+				d.coded.push_back(std::move(row));
+			}
+		appendCentre(d.coded, k, spec.centrePoints);
+		return d;
+	}
+
+	ThreeLevelFractionalFactorial::ThreeLevelFractionalFactorial(std::size_t baseFactors,
+	                                                             std::vector<std::string> generators)
+		: baseFactors_(baseFactors), generators_(std::move(generators))
+	{
+		if (baseFactors_ == 0 || baseFactors_ > 10)
+			throw std::invalid_argument("ThreeLevelFractionalFactorial: base factors must be between 1 and 10");
+		if (baseFactors_ + generators_.size() > maxFactors)
+			throw std::invalid_argument("ThreeLevelFractionalFactorial: at most " + std::to_string(maxFactors) +
+			                            " factors");
+
+		for (std::size_t i = 0; i < generators_.size(); ++i)
+		{
+			const std::string& g = generators_[i];
+			const char target = static_cast<char>('A' + baseFactors_ + i);
+			const std::string where = "ThreeLevelFractionalFactorial: generator '" + g + "': ";
+			if (g.size() < 3 || g[0] != target || g[1] != '=')
+				throw std::invalid_argument(where + "expected the next free letter '" + std::string(1, target) +
+				                            "', then '=' and the base letters");
+
+			std::vector<Term> terms;
+			std::vector<bool> used(baseFactors_, false);
+			int sign = 1;
+			bool pendingSign = false;
+			for (std::size_t c = 2; c < g.size(); ++c)
+			{
+				const char ch = g[c];
+				if (ch == '+' || ch == '-')
+				{
+					if (pendingSign)
+						throw std::invalid_argument(where + "two signs in a row");
+					sign = ch == '+' ? 1 : -1;
+					pendingSign = true;
+					continue;
+				}
+				const bool isBase = ch >= 'A' && static_cast<std::size_t>(ch - 'A') < baseFactors_;
+				if (!isBase)
+					throw std::invalid_argument(where + "'" + std::string(1, ch) + "' is not a base factor");
+				const auto f = static_cast<std::size_t>(ch - 'A');
+				if (used[f])
+					throw std::invalid_argument(where + "letter '" + std::string(1, ch) + "' used twice");
+				used[f] = true;
+				terms.push_back({ f, sign });
+				sign = 1;
+				pendingSign = false;
+			}
+			if (pendingSign)
+				throw std::invalid_argument(where + "a sign without a letter");
+			if (terms.empty())
+				throw std::invalid_argument(where + "no base letters on the right-hand side");
+			terms_.push_back(std::move(terms));
+		}
+	}
+
+	std::vector<std::vector<double>> ThreeLevelFractionalFactorial::fraction() const
+	{
+		const std::size_t m = baseFactors_;
+		std::size_t runs = 1;
+		for (std::size_t j = 0; j < m; ++j)
+			runs *= 3;
+
+		std::vector<std::vector<double>> rows;
+		rows.reserve(runs);
+		for (std::size_t r = 0; r < runs; ++r)
+		{
+			// Mixed-radix digits of r: the first base factor varies fastest. Levels 0, 1, 2 are the coded -1, 0, +1.
+			std::vector<int> level(m);
+			std::size_t rest = r;
+			for (std::size_t j = 0; j < m; ++j)
+			{
+				level[j] = static_cast<int>(rest % 3);
+				rest /= 3;
+			}
+			std::vector<double> row(numFactors(), 0.0);
+			for (std::size_t j = 0; j < m; ++j)
+				row[j] = level[j] - 1.0;
+			for (std::size_t i = 0; i < terms_.size(); ++i)
+			{
+				int s = 0;
+				for (const Term& t : terms_[i])
+					s += t.sign * level[t.factor];
+				s = ((s % 3) + 3) % 3;  // arithmetic modulo 3
+				row[m + i] = s - 1.0;
+			}
+			rows.push_back(std::move(row));
+		}
+		return rows;
+	}
+
+	std::string ThreeLevelFractionalFactorial::incompatibility(const DesignSpec& spec) const
+	{
+		if (auto msg = continuousOnly(spec); !msg.empty())
+			return msg;
+		if (spec.numFactors() != numFactors())
+			return "designed for " + std::to_string(numFactors()) + " factors, problem has " +
+			       std::to_string(spec.numFactors());
+		if (!spec.extremeCornersAllowed)
+			for (const auto& row : fraction())
+				if (std::all_of(row.begin(), row.end(), [](double v) { return std::fabs(v) == 1.0; }))
+					return "some runs set all factors to a bound, which is not allowed";
+		std::size_t runs = 1;
+		for (std::size_t j = 0; j < baseFactors_; ++j)
+			runs *= 3;
+		return budgetMessage(runs + spec.centrePoints, spec);
+	}
+
+	DesignMatrix ThreeLevelFractionalFactorial::build(const DesignSpec& spec) const
+	{
+		DesignMatrix d;
+		d.coded = fraction();
+		appendCentre(d.coded, numFactors(), spec.centrePoints);
+		return d;
+	}
+
 	std::string BoxBehnken::incompatibility(const DesignSpec& spec) const
 	{
 		if (auto msg = continuousOnly(spec); !msg.empty())

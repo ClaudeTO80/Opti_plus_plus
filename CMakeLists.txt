@@ -209,6 +209,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testBradleyLecithin OptiLib)
 	add_test(NAME bradley_lecithin COMMAND testBradleyLecithin)
 
+	add_executable(testThreeLevelCcd test/test_three_level_ccd.cpp)
+	target_link_libraries(testThreeLevelCcd OptiLib)
+	add_test(NAME three_level_ccd COMMAND testThreeLevelCcd)
+
 	add_executable(testSdi test/test_sdi.cpp)
 	target_link_libraries(testSdi OptiLib)
 	add_test(NAME sdi COMMAND testSdi)
