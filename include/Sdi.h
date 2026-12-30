@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "Algorithm.h"
@@ -40,6 +41,7 @@ namespace AnalysisGenerator
 		double initialStep = 0.1;             ///< Initial step as a fraction of each variable's range, in (0, 1].
 		double stagnationThreshold = 0.05;    ///< Improving-feasible fraction below which a batch counts as stagnant, in [0, 1].
 		std::size_t stagnantBatchesToStop = 2; ///< Consecutive stagnant batches that stop the search early. At least 1.
+		bool adaptStep = true;                ///< Apply the 1/5 rule to the step. False keeps the step fixed, as in the SDI paper.
 		ScreeningDesign screening = ScreeningDesign::LatinHypercube; ///< Design of the initial screening points.
 		/// Target correlation of the screening points, used by ScreeningDesign::ImanConover only.
 		/// Square, one row per variable, unit diagonal, symmetric, positive definite.
@@ -47,6 +49,22 @@ namespace AnalysisGenerator
 
 		void validate() const override;
 		void validateFor(const Problem& problem) const override;
+	};
+
+	/**
+	 * @brief Summary of a verification run around a point: statistics of each objective over the sampled points.
+	 * @details A point is counted as failed when its evaluation failed (exception or NaN). Statistics use the
+	 *          points that are not failed, whether feasible or not; infeasible ones are counted separately.
+	 *          The coefficient of variation is NaN when the mean is zero or fewer than two points are usable.
+	 */
+	struct VerificationResult
+	{
+		std::vector<double> mean;   ///< Mean of each objective.
+		std::vector<double> stddev; ///< Sample standard deviation (n - 1) of each objective.
+		std::vector<double> cov;    ///< Coefficient of variation stddev / |mean| of each objective.
+		std::size_t samples = 0;    ///< Number of points evaluated.
+		std::size_t failed = 0;     ///< Points whose evaluation failed.
+		std::size_t infeasible = 0; ///< Points that are not failed but violate a constraint.
 	};
 
 	/**
@@ -61,6 +79,7 @@ namespace AnalysisGenerator
 	 *             evaluated as one batch. The centre moves to the best successful sample of the batch under
 	 *             the ordering of step 3, when that sample is better than the centre. The step is multiplied
 	 *             by 1.15 when more than 25% of the batch improves and by 0.80 when less than 15% does (1/5 rule).
+	 *             With adaptStep false the step stays at initialStep, as in the SDI paper.
 	 *          5. The search stops after iterations iterations, or early when stagnantBatchesToStop
 	 *             consecutive batches have an improving-feasible fraction below stagnationThreshold.
 	 *          SDI is a local, regional improvement method: it does not guarantee a global optimum on
@@ -83,6 +102,38 @@ namespace AnalysisGenerator
 
 		/// True when the last run() stopped early because of stagnation.
 		bool stagnated() const noexcept { return stagnated_; }
+
+		/// Number of failed evaluations (exception or NaN) in the last run(), screening included.
+		std::size_t failedEvaluations() const noexcept { return failed_; }
+
+		/// Step (fraction of each variable's range) at the end of the last run(). Equals initialStep when adaptStep is false.
+		double finalStep() const noexcept { return finalStep_; }
+
+		/**
+		 * @brief Verification around a point, as in the SDI paper: n normal perturbations of the point,
+		 *        evaluated as one batch, with the statistics of each objective.
+		 * @details Perturbations have standard deviation relativeStep times each variable's range, clipped to
+		 *          the bounds. Failed points are counted in the result, not dropped silently.
+		 * @param problem Problem to evaluate.
+		 * @param centre Point to verify: one value per variable, inside the bounds.
+		 * @param samples Number of points, at least 2. The paper suggests 50 to 100.
+		 * @param relativeStep Standard deviation of the perturbation as a fraction of the range, in (0, 1].
+		 * @param seed Seed of the perturbations: the same seed gives the same points.
+		 * @throws std::invalid_argument on invalid arguments.
+		 */
+		VerificationResult verify(const Problem& problem, const std::vector<double>& centre,
+		                          std::size_t samples = 100, double relativeStep = 0.01, std::uint32_t seed = 1);
+
+		/**
+		 * @brief Target estimate from a result, typically the screening of a run with iterations = 0.
+		 * @details For each objective, the q-quantile of the points that are not failed, with linear interpolation
+		 *          between order statistics. NaN for an objective with no usable point.
+		 * @param result Result to summarise.
+		 * @param q Quantile in [0, 1]: 0.5 gives the median.
+		 * @return One value per objective.
+		 * @throws std::invalid_argument if q is outside [0, 1].
+		 */
+		static std::vector<double> targetQuantiles(const Result& result, double q);
 
 		/**
 		 * @brief Spearman rank correlation between every decision variable and every objective.
@@ -107,5 +158,7 @@ namespace AnalysisGenerator
 
 	private:
 		bool stagnated_ = false;
+		std::size_t failed_ = 0;
+		double finalStep_ = 0.0;
 	};
 }

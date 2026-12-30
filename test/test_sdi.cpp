@@ -1,6 +1,7 @@
 // Tests of the Stochastic Design Improvement technique (Sdi): convergence on a convex problem,
 // feasibility handling, determinism for a fixed seed, parameter validation, and the sensitivity maps.
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <stdexcept>
 #include <vector>
@@ -233,6 +234,100 @@ int main()
 		CHECK(rejectedSize);
 		CHECK(rejectedSamples);
 		CHECK(evaluations == 0);
+	}
+
+	// adaptStep = false keeps the step at initialStep (SDI paper); adaptStep = true moves it.
+	{
+		SdiParameters fixed({ 0.0 });
+		fixed.adaptStep = false;
+		fixed.iterations = 4;
+		Sdi s(fixed);
+		s.setSeed(2);
+		(void)s.run(sphere(2, 5.0));
+		CHECK(s.finalStep() == fixed.initialStep);
+
+		SdiParameters adaptive({ 0.0 });
+		adaptive.iterations = 4;
+		Sdi t(adaptive);
+		t.setSeed(2);
+		(void)t.run(sphere(2, 5.0));
+		CHECK(t.finalStep() != adaptive.initialStep);
+	}
+
+	// Failed evaluations (NaN objective for x0 > 0.5) are counted, not silently dropped.
+	{
+		std::vector<std::pair<double, double>> bounds{ { -1.0, 1.0 }, { -1.0, 1.0 } };
+		auto f = [](const std::vector<double>& x) {
+			Evaluation e;
+			e.objectives = { x[0] > 0.5 ? std::numeric_limits<double>::quiet_NaN() : x[0] * x[0] + x[1] * x[1] };
+			return e;
+		};
+		Problem problem(bounds, { Sense::Minimize }, 0, f);
+		SdiParameters p({ 0.0 });
+		p.iterations = 3;
+		Sdi s(p);
+		s.setSeed(9);
+		Result r = s.run(problem);
+		std::size_t nonFinite = 0;
+		for (const auto& row : r.f)
+			if (!std::isfinite(row[0]))
+				++nonFinite;
+		std::printf("failures: counted %zu, non-finite rows %zu\n", s.failedEvaluations(), nonFinite);
+		CHECK(nonFinite > 0);
+		CHECK(s.failedEvaluations() == nonFinite);
+
+		// verify() around a point near the failing region reports the failures it meets.
+		VerificationResult v = s.verify(problem, { 0.45, 0.0 }, 100, 0.2, 4);
+		CHECK(v.samples == 100);
+		CHECK(v.failed > 0);
+		CHECK(v.failed + (v.samples - v.failed) == v.samples);
+	}
+
+	// verify() on the sphere: mean near f(centre), positive spread, no failure, reproducible with the seed.
+	{
+		Sdi s(SdiParameters({ 0.0 }));
+		auto problem = sphere(2, 5.0);
+		VerificationResult a = s.verify(problem, { 1.0, 0.0 }, 100, 0.01, 3);
+		VerificationResult b = s.verify(problem, { 1.0, 0.0 }, 100, 0.01, 3);
+		std::printf("verify sphere at (1,0): mean %.4f, stddev %.4f, cov %.4f\n", a.mean[0], a.stddev[0], a.cov[0]);
+		CHECK(a.failed == 0);
+		CHECK(a.infeasible == 0);
+		CHECK(std::abs(a.mean[0] - 1.0) < 0.1);
+		CHECK(a.stddev[0] > 0.0);
+		CHECK(a.cov[0] == a.stddev[0] / std::abs(a.mean[0]));
+		CHECK(a.mean == b.mean);
+
+		bool threw = false;
+		try {
+			(void)s.verify(problem, { 1.0 }, 100, 0.01, 3);
+		} catch (const std::invalid_argument&) {
+			threw = true;
+		}
+		CHECK(threw);
+	}
+
+	// targetQuantiles: linear interpolation over the usable points; failed points are excluded.
+	{
+		Result r;
+		r.x = { { 0.0 }, { 0.0 }, { 0.0 }, { 0.0 }, { 0.0 }, { 0.0 } };
+		r.f = { { 1.0 }, { 2.0 }, { 3.0 }, { 4.0 }, { 5.0 }, { std::numeric_limits<double>::infinity() } };
+		CHECK(Sdi::targetQuantiles(r, 0.0)[0] == 1.0);
+		CHECK(Sdi::targetQuantiles(r, 0.5)[0] == 3.0);
+		CHECK(Sdi::targetQuantiles(r, 1.0)[0] == 5.0);
+		CHECK(std::abs(Sdi::targetQuantiles(r, 0.1)[0] - 1.4) < 1e-12);
+
+		Result none;
+		none.f = { { std::numeric_limits<double>::infinity() } };
+		none.x = { { 0.0 } };
+		CHECK(std::isnan(Sdi::targetQuantiles(none, 0.5)[0]));
+
+		bool threw = false;
+		try {
+			(void)Sdi::targetQuantiles(r, 1.5);
+		} catch (const std::invalid_argument&) {
+			threw = true;
+		}
+		CHECK(threw);
 	}
 
 	std::printf("%d checks, %d failures\n", g_checks, g_failures);
