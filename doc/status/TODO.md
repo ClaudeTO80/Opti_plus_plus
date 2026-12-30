@@ -190,6 +190,10 @@ Numina fornisce le primitive senza Eigen (`numina/linalg/small_dense.hpp`, `numi
    - `Vais`: la popolazione iniziale non è filtrata per fattibilità, quindi un genitore può essere non ammissibile alla prima generazione.
    - `updateArchive` con capacità 0 non è protetto nel codice; i chiamanti validano una capacità di almeno 1.
 
+## Fase 13 — RSM: punto stazionario e analisi canonica (`feat/rsm-stationary-point`)
+
+142. ✅ **`stationaryPoint()` in `DesignAnalysis`.** Punto stazionario x_s = −½ B⁻¹ b, natura (minimo, massimo, sella o indefinita se B è singolare), valore predetto, forma canonica (autovalori e assi ortonormali, in ordine crescente) e flag di appartenenza a [−1, 1]^k. Verificato: `test_stationary_point` con superfici note su CCF e Box-Behnken (minimo fuori regione, massimo interno, sella, minimo in k = 3, caso singolare, errori di input) e ricostruzione della forma canonica in quattro punti. Mutazione del fattore ½ sulle interazioni: 9 check falliti, poi ripristino. Suite completa: 25/25 con GCC 13 Debug, nessun warning. Non verificato: dati con rumore, Clang, Windows, e confronto con i valori del capitolo 5 di Bradley (tesi 2007).
+
 ## Note aperte
 
 - Il repo `Opti_plus_plus` si chiama anche `opti_plus_plus` nei link: il remoto risponde con un redirect. Usare `ClaudeTO80/Opti_plus_plus`.

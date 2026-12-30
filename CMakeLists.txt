@@ -197,6 +197,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testDoePhase9 OptiLib)
 	add_test(NAME doe_phase9 COMMAND testDoePhase9)
 
+	add_executable(testStationaryPoint test/test_stationary_point.cpp)
+	target_link_libraries(testStationaryPoint OptiLib)
+	add_test(NAME stationary_point COMMAND testStationaryPoint)
+
 	add_executable(testSdi test/test_sdi.cpp)
 	target_link_libraries(testSdi OptiLib)
 	add_test(NAME sdi COMMAND testSdi)
