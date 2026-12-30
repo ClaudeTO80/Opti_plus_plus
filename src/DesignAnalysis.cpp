@@ -4,10 +4,13 @@
  */
 #include "DesignAnalysis.h"
 
+#include "numina/linalg/small_dense.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 
@@ -442,5 +445,156 @@ namespace AnalysisGenerator
 		total.ms = fit.sst / static_cast<double>(n - 1);
 		rows.push_back(total);
 		return rows;
+	}
+
+	StationaryPoint stationaryPoint(const OlsFit& fit, std::size_t factors)
+	{
+		if (factors == 0)
+			throw std::invalid_argument("stationaryPoint: needs at least one factor");
+		const std::size_t k = factors;
+		const std::size_t p = modelSize(k, ModelTerms::Quadratic);
+		if (fit.coefficients.size() != p)
+			throw std::invalid_argument("stationaryPoint: expected " + std::to_string(p) + " coefficients for " +
+			                            std::to_string(k) + " factors, got " + std::to_string(fit.coefficients.size()));
+
+		// Column order of modelRow(): intercept, k linear terms, k(k-1)/2 interactions (i < j), k squares.
+		const auto& c = fit.coefficients;
+		const double b0 = c[0];
+		std::vector<double> b(c.begin() + 1, c.begin() + 1 + static_cast<std::ptrdiff_t>(k));
+
+		// Symmetric matrix of the second-order form y = b0 + b'x + x'Bx. An interaction coefficient splits evenly
+		// between the two off-diagonal entries.
+		numina::linalg::small::Matrix B(k, k, 0.0);
+		std::size_t idx = 1 + k;
+		for (std::size_t i = 0; i < k; ++i)
+			for (std::size_t j = i + 1; j < k; ++j)
+			{
+				B(i, j) = c[idx] / 2.0;
+				B(j, i) = c[idx] / 2.0;
+				++idx;
+			}
+		for (std::size_t j = 0; j < k; ++j)
+			B(j, j) = c[idx++];
+
+		const auto eig = numina::linalg::small::jacobi_eigen(B);
+		std::vector<std::size_t> order(k);
+		std::iota(order.begin(), order.end(), std::size_t(0));
+		std::sort(order.begin(), order.end(),
+		          [&](std::size_t a, std::size_t b2) { return eig.values[a] < eig.values[b2]; });
+
+		StationaryPoint out;
+		out.eigenvalues.reserve(k);
+		out.axes.reserve(k);
+		for (std::size_t i : order)
+		{
+			out.eigenvalues.push_back(eig.values[i]);
+			std::vector<double> axis(k);
+			for (std::size_t r = 0; r < k; ++r)
+				axis[r] = eig.vectors(r, i);
+			out.axes.push_back(std::move(axis));
+		}
+
+		// B is singular when an eigenvalue is negligible against the largest one (or all of them are zero).
+		double maxAbs = 0.0;
+		double minAbs = std::numeric_limits<double>::infinity();
+		for (double lambda : out.eigenvalues)
+		{
+			maxAbs = std::max(maxAbs, std::fabs(lambda));
+			minAbs = std::min(minAbs, std::fabs(lambda));
+		}
+		if (maxAbs == 0.0 || minAbs <= rankTolerance * maxAbs)
+			return out;  // exists = false, nature = Undefined
+
+		// x_s = -1/2 B^-1 b = -1/2 V diag(1/lambda) V' b.
+		std::vector<double> xs(k, 0.0);
+		for (std::size_t i = 0; i < k; ++i)
+		{
+			double proj = 0.0;
+			for (std::size_t r = 0; r < k; ++r)
+				proj += out.axes[i][r] * b[r];
+			const double factor = -0.5 * proj / out.eigenvalues[i];
+			for (std::size_t r = 0; r < k; ++r)
+				xs[r] += factor * out.axes[i][r];
+		}
+
+		double predicted = b0;
+		for (std::size_t r = 0; r < k; ++r)
+		{
+			predicted += b[r] * xs[r];
+			for (std::size_t s = 0; s < k; ++s)
+				predicted += B(r, s) * xs[r] * xs[s];
+		}
+
+		std::size_t positive = 0;
+		std::size_t negative = 0;
+		for (double lambda : out.eigenvalues)
+			(lambda > 0.0 ? positive : negative)++;
+
+		out.exists = true;
+		out.x = std::move(xs);
+		out.predicted = predicted;
+		if (negative == 0)
+			out.nature = StationaryNature::Minimum;
+		else if (positive == 0)
+			out.nature = StationaryNature::Maximum;
+		else
+			out.nature = StationaryNature::Saddle;
+		out.insideRegion = std::all_of(out.x.begin(), out.x.end(), [](double v) { return std::fabs(v) <= 1.0; });
+		return out;
+	}
+
+	AscentPath steepestPath(const OlsFit& fit,
+	                        std::size_t factors,
+	                        double step,
+	                        std::size_t steps,
+	                        PathSense sense)
+	{
+		if (factors == 0)
+			throw std::invalid_argument("steepestPath: needs at least one factor");
+		if (!(step > 0.0) || !std::isfinite(step))
+			throw std::invalid_argument("steepestPath: step must be positive and finite");
+		if (steps == 0)
+			throw std::invalid_argument("steepestPath: needs at least one step");
+		const std::size_t k = factors;
+		const std::size_t p = modelSize(k, ModelTerms::Linear);
+		if (fit.coefficients.size() != p)
+			throw std::invalid_argument("steepestPath: expected a first-order fit with " + std::to_string(p) +
+			                            " coefficients for " + std::to_string(k) + " factors, got " +
+			                            std::to_string(fit.coefficients.size()));
+
+		// Column order of modelRow() for Linear: intercept, then the k main effects.
+		const auto& c = fit.coefficients;
+		double maxAbs = 0.0;
+		for (std::size_t j = 0; j < k; ++j)
+			maxAbs = std::max(maxAbs, std::fabs(c[1 + j]));
+		if (maxAbs == 0.0)
+			throw std::invalid_argument("steepestPath: all main-effect coefficients are zero, there is no direction");
+
+		const double sign = sense == PathSense::Ascent ? 1.0 : -1.0;
+		AscentPath out;
+		out.direction.resize(k);
+		for (std::size_t j = 0; j < k; ++j)
+			out.direction[j] = sign * c[1 + j] / maxAbs;
+
+		out.points.reserve(steps + 1);
+		out.predicted.reserve(steps + 1);
+		out.insideRegion.reserve(steps + 1);
+		for (std::size_t s = 0; s <= steps; ++s)
+		{
+			const double t = step * static_cast<double>(s);
+			std::vector<double> x(k);
+			double value = c[0];
+			bool inside = true;
+			for (std::size_t j = 0; j < k; ++j)
+			{
+				x[j] = t * out.direction[j];
+				value += c[1 + j] * x[j];
+				inside = inside && std::fabs(x[j]) <= 1.0;
+			}
+			out.points.push_back(std::move(x));
+			out.predicted.push_back(value);
+			out.insideRegion.push_back(inside);
+		}
+		return out;
 	}
 }

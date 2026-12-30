@@ -197,6 +197,22 @@ if(BUILD_TESTING)
 	target_link_libraries(testDoePhase9 OptiLib)
 	add_test(NAME doe_phase9 COMMAND testDoePhase9)
 
+	add_executable(testStationaryPoint test/test_stationary_point.cpp)
+	target_link_libraries(testStationaryPoint OptiLib)
+	add_test(NAME stationary_point COMMAND testStationaryPoint)
+
+	add_executable(testSteepestPath test/test_steepest_path.cpp)
+	target_link_libraries(testSteepestPath OptiLib)
+	add_test(NAME steepest_path COMMAND testSteepestPath)
+
+	add_executable(testBradleyLecithin test/test_bradley_lecithin.cpp)
+	target_link_libraries(testBradleyLecithin OptiLib)
+	add_test(NAME bradley_lecithin COMMAND testBradleyLecithin)
+
+	add_executable(testThreeLevelCcd test/test_three_level_ccd.cpp)
+	target_link_libraries(testThreeLevelCcd OptiLib)
+	add_test(NAME three_level_ccd COMMAND testThreeLevelCcd)
+
 	add_executable(testSdi test/test_sdi.cpp)
 	target_link_libraries(testSdi OptiLib)
 	add_test(NAME sdi COMMAND testSdi)

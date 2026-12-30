@@ -31,8 +31,9 @@ namespace AnalysisGenerator
 	/**
 	 * @brief Description of the experiment a strategy has to design for.
 	 * @details Every strategy is stateless: all the variation between one design and another lives here.
-	 *          Fixed-structure designs (fractional factorial, CCF, Box-Behnken, Plackett-Burman, definitive
-	 *          screening) need continuous factors. Optimal designs also accept discrete factors through levels.
+	 *          Fixed-structure designs (fractional factorial, three-level fractional factorial, CCF, CentralComposite,
+	 *          Box-Behnken, Plackett-Burman, definitive screening) need continuous factors. Optimal designs also accept
+	 *          discrete factors through levels.
 	 */
 	struct DesignSpec
 	{
@@ -143,6 +144,99 @@ namespace AnalysisGenerator
 
 	protected:
 		DesignMatrix build(const DesignSpec& spec) const override;
+	};
+
+	/**
+	 * @brief Central composite design with a chosen axial distance: rotatable or orthogonal (Khuri-Cornell).
+	 * @details In the standard coding the cube is at +-1 and the axial points at +-alpha. This class uses the coding
+	 *          in which the axial points sit at the bounds, +-1, and the cube at +-1/alpha, so that no run leaves the
+	 *          bounds: the physical bounds are the axial limits of each factor. With alpha = 1 the design is the
+	 *          face-centred CCF. Rows: the 2^k cube points, the 2k axial points, then the centre points.
+	 *          The cube is a full 2^k factorial and includes the corners, which are not at the bounds for alpha > 1.
+	 *          Use rotatableAlpha() or orthogonalAlpha() for the usual choices of alpha.
+	 */
+	class CentralComposite : public DesignStrategy
+	{
+	public:
+		/**
+		 * @param alpha Axial distance in the standard coding, at least 1.
+		 * @throws std::invalid_argument if alpha is not finite or is below 1.
+		 */
+		explicit CentralComposite(double alpha);
+
+		std::string name() const override { return "central-composite"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// Axial distance of the design.
+		double alpha() const { return alpha_; }
+
+		/**
+		 * @brief Axial distance of a rotatable design: alpha = F^(1/4), with F the number of cube runs.
+		 * @details The variance of the prediction then depends only on the distance from the centre, not on the
+		 *          direction. The formula is the standard one for a full factorial cube (Box and Hunter).
+		 */
+		static double rotatableAlpha(std::size_t cubeRuns);
+
+		/**
+		 * @brief Axial distance of an orthogonal design (Khuri and Cornell): the positive root of
+		 *        (F + 2 alpha^2)^2 = F N, with F cube runs and N total runs.
+		 * @details With one run per cube and axial point, the quadratic columns, centred, are orthogonal to each
+		 *          other and to the first-order and interaction columns. The total N includes the centre runs.
+		 * @throws std::invalid_argument if cubeRuns is zero or totalRuns is not larger than cubeRuns.
+		 */
+		static double orthogonalAlpha(std::size_t cubeRuns, std::size_t totalRuns);
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+
+	private:
+		double alpha_;
+	};
+
+	/**
+	 * @brief Three-level fractional factorial 3^(k-p) with coded levels -1, 0 and +1.
+	 * @details The m base factors (A, B, ...) form the full 3^m factorial, the first factor varying fastest. Each
+	 *          generator defines the next factor as a combination modulo 3 of base factors, written with signs, for
+	 *          example "C=A+B" or "D=A-B": the level of D is (a - b) mod 3, where the levels 0, 1, 2 stand for the coded
+	 *          -1, 0, +1. The array {"C=A+B", "D=A-B"} on two base factors is the Taguchi L9 (3^(4-2)).
+	 *          Limits: the resolution is not computed (DesignMatrix::resolution stays 0), and the generators are not
+	 *          checked for independence, so two generators that give equal columns are accepted.
+	 */
+	class ThreeLevelFractionalFactorial : public DesignStrategy
+	{
+	public:
+		/**
+		 * @param baseFactors Number m of base factors, between 1 and 10.
+		 * @param generators  One string per extra factor, in order, e.g. {"C=A+B", "D=A-B"}. The target must be the
+		 *                    next free letter, and the right-hand side a list of base letters, each with a sign
+		 *                    (a leading sign means +), each letter used once.
+		 * @throws std::invalid_argument if a generator is malformed or uses letters that are not base factors.
+		 */
+		ThreeLevelFractionalFactorial(std::size_t baseFactors, std::vector<std::string> generators);
+
+		std::string name() const override { return "three-level-fractional-factorial"; }
+		std::string incompatibility(const DesignSpec& spec) const override;
+
+		/// Number of factors k = m + p this strategy designs for.
+		std::size_t numFactors() const { return baseFactors_ + generators_.size(); }
+
+	protected:
+		DesignMatrix build(const DesignSpec& spec) const override;
+
+	private:
+		/// One letter of a generator: the base factor index and its sign, +1 or -1.
+		struct Term
+		{
+			std::size_t factor;
+			int sign;
+		};
+
+		/// Runs of the fraction without centre points, in coded units.
+		std::vector<std::vector<double>> fraction() const;
+
+		std::size_t baseFactors_;
+		std::vector<std::string> generators_;
+		std::vector<std::vector<Term>> terms_;  ///< Right-hand side of each generator.
 	};
 
 	/**
@@ -530,7 +624,8 @@ namespace AnalysisGenerator
 	 *          number of combinations is at most 2e6, and greedily otherwise.
 	 *          Quadratic goals get CCF and Box-Behnken; when extremeCornersAllowed is false only Box-Behnken is listed.
 	 *          The Plackett-Burman, definitive screening and optimal designs are not listed here: request them by
-	 *          name with byName() or construct them directly.
+	 *          name with byName(). The three-level fractional factorial and CentralComposite designs are not listed
+	 *          either, and byName() does not know them: construct them directly.
 	 *          An empty list means that no strategy fits.
 	 */
 	std::vector<Recommendation> recommend(const DesignSpec& spec);

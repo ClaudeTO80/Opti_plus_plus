@@ -1,5 +1,30 @@
 # Opti++ — README di progetto
 
+## Status update, 2026-12-30 (English): response surface analysis
+
+Branch `feat/rsm-stationary-point` (Phase 13 of the TODO):
+
+- `stationaryPoint()` (`DesignAnalysis.h`): stationary point of a second-order fit, its nature (minimum, maximum,
+  saddle, or undefined when the quadratic matrix is singular), the predicted response and the canonical form. Uses the
+  Jacobi eigen-decomposition of the Numina small dense module.
+- `steepestPath()` (`DesignAnalysis.h`): path of steepest ascent or descent from a first-order fit, in coded units, with
+  the region flag of each point. The path is not truncated at the bounds.
+- `CentralComposite` (`DesignStrategy.h`): central composite design with a chosen axial distance, coded with the axial
+  points at the bounds and the cube at +-1/alpha. `rotatableAlpha()` and `orthogonalAlpha()` (Khuri and Cornell) give
+  the usual values of alpha.
+- `ThreeLevelFractionalFactorial` (`DesignStrategy.h`): three-level fractional factorial 3^(k-p), with generators
+  taken modulo 3, for example `{"C=A+B", "D=A-B"}` (the Taguchi L9). The resolution is not computed.
+- Regression test against the case study of Bradley (2007), chapter 5 (`test_bradley_lecithin`). The fit reproduces the
+  thesis output. The printed table needs two corrections to do so (run 16 and the axial value), which are inferred and
+  not checked against the original data. The thesis stationary point does not satisfy its own stationarity equations;
+  the correct point is a saddle outside the design region.
+
+Tests: `test_stationary_point`, `test_steepest_path`, `test_bradley_lecithin`, `test_three_level_ccd`. The full suite
+(28 tests) passes with GCC 13 Debug, with no warnings. Doxygen 1.9.8 on the public configuration: 0 warnings.
+Not verified: noisy data, Clang, Windows.
+
+Previous sections are in Italian.
+
 Aggiornato al 2026-12-29: commenti Doxygen dei sorgenti in `src/` e negli header (vedi la sezione finale e la voce 140 del TODO). Precedente: 2026-12-25, dopo l'aggiunta di `feat/doe-strategies` (strategie DOE selezionabili, vedi sotto); in precedenza `feat/phase3-process-pool` (esecuzione distribuita senza rete: formato di scambio, worker, pool di processi; in precedenza `feat/technique-parameters`). Descrive cosa esiste, cosa è stato verificato e cosa no.
 
 ## Obiettivo intermedio

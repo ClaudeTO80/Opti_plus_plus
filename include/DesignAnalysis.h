@@ -145,4 +145,85 @@ namespace AnalysisGenerator
 	std::vector<AnovaRow> anova(const std::vector<std::vector<double>>& coded,
 	                            const std::vector<double>& y,
 	                            ModelTerms terms);
+
+	/**
+	 * @brief Type of the stationary point of a fitted quadratic surface.
+	 */
+	enum class StationaryNature
+	{
+		Minimum,    ///< Every canonical coefficient is positive.
+		Maximum,    ///< Every canonical coefficient is negative.
+		Saddle,     ///< Canonical coefficients of both signs.
+		Undefined   ///< No unique stationary point: the quadratic matrix is singular.
+	};
+
+	/**
+	 * @brief Stationary point of a fitted second-order model, with its canonical form.
+	 * @details For y = b0 + b'x + x'Bx, with B the symmetric matrix of the quadratic and interaction
+	 *          coefficients, the gradient vanishes at x_s = -1/2 B^-1 b. Writing B = V diag(lambda) V' gives the
+	 *          canonical form y = y_s + sum_i lambda_i w_i^2, with w = V'(x - x_s). The eigenvalues are sorted in
+	 *          increasing order, and axes[i] is the eigenvector of lambda_i (the i-th canonical axis).
+	 *          When B is singular, x_s does not exist: exists is false and the eigenvalues are still reported.
+	 */
+	struct StationaryPoint
+	{
+		bool exists = false;                          ///< False when B is singular (no unique stationary point).
+		std::vector<double> x;                        ///< Stationary point in coded units, one entry per factor.
+		double predicted = 0.0;                       ///< Fitted response at x.
+		StationaryNature nature = StationaryNature::Undefined; ///< Minimum, maximum, saddle or undefined.
+		bool insideRegion = false;                    ///< True when every entry of x lies in [-1, 1].
+		std::vector<double> eigenvalues;              ///< Canonical coefficients lambda_i, increasing.
+		std::vector<std::vector<double>> axes;        ///< axes[i]: unit eigenvector of eigenvalues[i].
+	};
+
+	/**
+	 * @brief Stationary point and canonical analysis of a second-order fit.
+	 * @param fit     Fit of a ModelTerms::Quadratic model, in the column order of modelRow().
+	 * @param factors Number k of factors of the model.
+	 * @throws std::invalid_argument if factors is zero or fit.coefficients does not have modelSize(k, Quadratic)
+	 *         entries.
+	 */
+	StationaryPoint stationaryPoint(const OlsFit& fit, std::size_t factors);
+
+	/**
+	 * @brief Direction of the search: towards the maximum (Ascent) or the minimum (Descent) of the response.
+	 */
+	enum class PathSense
+	{
+		Ascent,   ///< Increase the response.
+		Descent   ///< Decrease the response.
+	};
+
+	/**
+	 * @brief Path of steepest ascent or descent from the centre of a first-order fit.
+	 * @details The direction is proportional to the main-effect coefficients b_j, scaled so that the factor with the
+	 *          largest |b_j| moves by exactly one step per iteration. The points are x_s = s * step * direction
+	 *          for s = 0, ..., steps, in coded units, so points[0] is the centre of the first-order design. The
+	 *          path is not truncated at the bounds: insideRegion says which points lie in [-1, 1]^k, and the
+	 *          caller decides where to stop. Predicted responses are those of the first-order model, so the
+	 *          path is a guide to where to run the next experiment, not a verified improvement.
+	 */
+	struct AscentPath
+	{
+		std::vector<double> direction;                  ///< Coded direction: the factor with the largest |b_j| has entry +-1.
+		std::vector<std::vector<double>> points;        ///< steps + 1 points in coded units, points[0] is the centre.
+		std::vector<double> predicted;                  ///< Fitted first-order response at each point.
+		std::vector<bool> insideRegion;                 ///< True when every coordinate of the point lies in [-1, 1].
+	};
+
+	/**
+	 * @brief Steepest ascent or descent path from a first-order fit.
+	 * @param fit     Fit of a ModelTerms::Linear model (intercept and main effects only), in modelRow() order.
+	 * @param factors Number k of factors.
+	 * @param step    Coded increment of the factor with the largest |b_j| at each iteration. Positive and finite.
+	 * @param steps   Number of iterations, at least 1.
+	 * @param sense   PathSense::Ascent or PathSense::Descent.
+	 * @throws std::invalid_argument if factors is zero, step is not positive and finite, steps is zero, the fit does
+	 *         not have modelSize(k, Linear) coefficients, or every main-effect coefficient is zero (no direction).
+	 */
+	AscentPath steepestPath(const OlsFit& fit,
+	                        std::size_t factors,
+	                        double step,
+	                        std::size_t steps,
+	                        PathSense sense = PathSense::Ascent);
 }
