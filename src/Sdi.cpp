@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstddef>
 #include <limits>
 #include <numeric>
@@ -190,9 +191,96 @@ namespace AnalysisGenerator
 		options.validate();
 	}
 
+	VerificationResult Sdi::verify(const Problem& problem, const std::vector<double>& centre, std::size_t samples,
+	                               double relativeStep, std::uint32_t seed)
+	{
+		if (samples < 2)
+			throw std::invalid_argument("Sdi::verify: samples must be at least 2");
+		if (!(relativeStep > 0.0) || !(relativeStep <= 1.0))
+			throw std::invalid_argument("Sdi::verify: relativeStep must be in (0, 1]");
+		const auto& bounds = problem.bounds();
+		if (centre.size() != bounds.size())
+			throw std::invalid_argument("Sdi::verify: centre must have one value per variable");
+
+		std::mt19937 gen(seed);
+		std::normal_distribution<double> noise(0.0, 1.0);
+		std::vector<std::vector<double>> batch(samples, centre);
+		for (auto& x : batch)
+			for (std::size_t i = 0; i < bounds.size(); ++i)
+			{
+				const auto [lo, hi] = bounds[i];
+				x[i] = std::clamp(centre[i] + relativeStep * (hi - lo) * noise(gen), lo, hi);
+			}
+		const auto evals = evaluateBatch(problem, batch);
+
+		const std::size_t m = problem.numObjectives();
+		VerificationResult out;
+		out.samples = samples;
+		std::vector<std::vector<double>> values(m);
+		for (const auto& e : evals)
+		{
+			if (!isSuccessful(e))
+			{
+				++out.failed;
+				continue;
+			}
+			if (violationOf(e) > 0.0)
+				++out.infeasible;
+			for (std::size_t k = 0; k < m; ++k)
+				values[k].push_back(e.objectives[k]);
+		}
+
+		out.mean.assign(m, kNaN);
+		out.stddev.assign(m, kNaN);
+		out.cov.assign(m, kNaN);
+		for (std::size_t k = 0; k < m; ++k)
+		{
+			const auto& v = values[k];
+			if (v.size() < 2)
+				continue;
+			const double n = static_cast<double>(v.size());
+			const double mean = std::accumulate(v.begin(), v.end(), 0.0) / n;
+			double ss = 0.0;
+			for (double value : v)
+				ss += (value - mean) * (value - mean);
+			const double sd = std::sqrt(ss / (n - 1.0));
+			out.mean[k] = mean;
+			out.stddev[k] = sd;
+			if (mean != 0.0)
+				out.cov[k] = sd / std::abs(mean);
+		}
+		return out;
+	}
+
+	std::vector<double> Sdi::targetQuantiles(const Result& result, double q)
+	{
+		if (!(q >= 0.0) || !(q <= 1.0))
+			throw std::invalid_argument("Sdi::targetQuantiles: q must be in [0, 1]");
+		const std::size_t m = result.f.empty() ? 0 : result.f.front().size();
+		std::vector<double> out(m, kNaN);
+		const auto rows = usablePoints(result);
+		for (std::size_t k = 0; k < m; ++k)
+		{
+			std::vector<double> v;
+			v.reserve(rows.size());
+			for (std::size_t r : rows)
+				v.push_back(result.f[r][k]);
+			if (v.empty())
+				continue;
+			std::sort(v.begin(), v.end());
+			const double pos = q * static_cast<double>(v.size() - 1);
+			const auto lo = static_cast<std::size_t>(std::floor(pos));
+			const auto hi = static_cast<std::size_t>(std::ceil(pos));
+			out[k] = v[lo] + (pos - static_cast<double>(lo)) * (v[hi] - v[lo]);
+		}
+		return out;
+	}
+
 	Result Sdi::execute(const Problem& problem)
 	{
 		stagnated_ = false;
+		failed_ = 0;
+		finalStep_ = options.initialStep;
 		const auto& bounds = problem.bounds();
 		const std::size_t dim = problem.numVariables();
 		const std::size_t m = problem.numObjectives();
@@ -217,6 +305,9 @@ namespace AnalysisGenerator
 			screen = imanConover(screen, options.screeningCorrelation);
 		auto screenEvals = evaluateBatch(problem, screen);
 		record(screen, screenEvals);
+		for (const auto& e : screenEvals)
+			if (!isSuccessful(e))
+				++failed_;
 
 		// 2. Scale of each objective: spread of the successful screening points; 1 when undefined.
 		std::vector<double> scale(m, 1.0);
@@ -258,6 +349,9 @@ namespace AnalysisGenerator
 				}
 			auto evals = evaluateBatch(problem, batch);
 			record(batch, evals);
+			for (const auto& e : evals)
+				if (!isSuccessful(e))
+					++failed_;
 
 			// Improving-feasible samples of the batch.
 			std::size_t improving = 0;
@@ -282,10 +376,13 @@ namespace AnalysisGenerator
 				}
 			}
 
-			if (fraction > 0.25)
-				step *= 1.15;
-			else if (fraction < 0.15)
-				step *= 0.80;
+			if (options.adaptStep)
+			{
+				if (fraction > 0.25)
+					step *= 1.15;
+				else if (fraction < 0.15)
+					step *= 0.80;
+			}
 
 			if (fraction < options.stagnationThreshold)
 			{
@@ -303,6 +400,8 @@ namespace AnalysisGenerator
 			if (!(step > 1e-12))
 				break;
 		}
+
+		finalStep_ = step;
 
 		std::vector<std::vector<double>> fMin;
 		fMin.reserve(result.f.size());
