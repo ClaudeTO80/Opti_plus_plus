@@ -205,6 +205,10 @@ if(BUILD_TESTING)
 	target_link_libraries(testSteepestPath OptiLib)
 	add_test(NAME steepest_path COMMAND testSteepestPath)
 
+	add_executable(testBradleyLecithin test/test_bradley_lecithin.cpp)
+	target_link_libraries(testBradleyLecithin OptiLib)
+	add_test(NAME bradley_lecithin COMMAND testBradleyLecithin)
+
 	add_executable(testSdi test/test_sdi.cpp)
 	target_link_libraries(testSdi OptiLib)
 	add_test(NAME sdi COMMAND testSdi)
